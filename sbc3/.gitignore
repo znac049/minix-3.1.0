@@ -6,3 +6,5 @@ stub/*.elf
 stub/*.aout
 stub/*.img
 minixboot/obj/
+test2/obj/
+test2/*.img

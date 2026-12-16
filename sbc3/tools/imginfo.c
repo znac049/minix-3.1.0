@@ -78,7 +78,7 @@ int main(int argc, char *argv[]) {
 
     printf("%d modules, $%x-$%x (%u KB)\n", n, SBC3_KERNEL_BASE, addr,
            (addr - SBC3_KERNEL_BASE) / 1024);
-    printf("memory=%x:%x", SBC3_KERNEL_BASE, bank0 - SBC3_KERNEL_BASE);
+    printf("memory=%x:%x", SBC3_BANK0_BASE, bank0);
     if (bank1) printf(",%x:%x", SBC3_BANK1_BASE, bank1);
     printf("\n");
 

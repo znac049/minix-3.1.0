@@ -28,13 +28,6 @@ register message *m_ptr;	/* pointer to request message */
   rp = proc_addr(m_ptr->PR_PROC_NR);
   sp = (reg_t) m_ptr->PR_STACK_PTR;
   rp->p_reg.sp = sp;		/* set the stack pointer */
-#if (CHIP == M68000)
-  rp->p_splow = sp;		/* set the stack pointer low water */
-#ifdef FPP
-  /* Initialize fpp for this process */
-  fpp_new_state(rp);
-#endif
-#endif
 #if (CHIP == INTEL)		/* wipe extra LDT entries */
   phys_memset(vir2phys(&rp->p_ldt[EXTRA_LDT_INDEX]), 0,
 	(LDT_SIZE - EXTRA_LDT_INDEX) * sizeof(rp->p_ldt[0]));

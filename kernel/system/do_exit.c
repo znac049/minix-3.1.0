@@ -89,7 +89,10 @@ register struct proc *rc;		/* slot of process to clean up */
    * needed at this point. All important fields are reinitialized when the 
    * slots are assigned to another, new process. 
    */
-  rc->p_rts_flags = SLOT_FREE;		
+  rc->p_rts_flags = SLOT_FREE;
+#if (CHIP == M68000)
+  free_segments(rc);			/* give back its page tables */
+#endif		
   if (priv(rc)->s_flags & SYS_PROC) priv(rc)->s_proc_nr = NONE;
 }
 

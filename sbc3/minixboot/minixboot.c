@@ -16,7 +16,9 @@
  * interrupts off, copies the block down to $800 and jumps to the kernel.
  *
  * Boot parameters: minixboot supplies
- *   memory=1000:<bank 0 size - $1000>[,10000000:<bank 1 size>]
+ *   memory=0:<bank 0 size>[,10000000:<bank 1 size>]
+ *     (from 0: the kernel's tasks own everything below the end of the
+ *     kernel, and PM takes the kernel and each module out of the first chunk)
  *   processor=68030  board=sbc3  image=<image path>
  *   cpuclock=<kHz>       (if the monitor can report it)
  * Each name=value on the command line is added, or replaces the default of
@@ -319,11 +321,11 @@ int main(int argc, char *argv[]) {
 
     // The default parameters, then the ones given
     if (banks[1].size != 0) {
-        sprintf(memory_param, "memory=%x:%x,%x:%x", SBC3_KERNEL_BASE,
-                banks[0].size - SBC3_KERNEL_BASE, banks[1].base, banks[1].size);
+        sprintf(memory_param, "memory=%x:%x,%x:%x", banks[0].base, banks[0].size,
+                banks[1].base, banks[1].size);
     }
     else {
-        sprintf(memory_param, "memory=%x:%x", SBC3_KERNEL_BASE, banks[0].size - SBC3_KERNEL_BASE);
+        sprintf(memory_param, "memory=%x:%x", banks[0].base, banks[0].size);
     }
     snprintf(image_param, sizeof(image_param), "image=%s", path);
 

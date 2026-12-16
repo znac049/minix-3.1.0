@@ -38,6 +38,12 @@ register message *m_ptr;	/* pointer to request message */
   if ((phys_buf = numap_local(proc_nr, (vir_bytes) m_ptr->DIO_VEC_ADDR, count)) == 0)
       return(EFAULT);
 
+#if (CHIP == M68000)
+  /* Devices are memory-mapped: the "port" is the register's address. */
+  if (! io_range_ok((phys_bytes) port, (phys_bytes) 2)) return(EPERM);
+  if (m_ptr->DIO_TYPE == DIO_WORD && ((port | phys_buf) & 1)) return(EINVAL);
+#endif
+
   /* Perform device I/O for bytes and words. Longs are not supported. */
   if (m_ptr->DIO_REQUEST == DIO_INPUT) { 
       switch (m_ptr->DIO_TYPE) {

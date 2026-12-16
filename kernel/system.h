@@ -128,6 +128,9 @@ _PROTOTYPE( int do_vdevio, (message *m_ptr) );
 #endif
 
 _PROTOTYPE( int do_int86, (message *m_ptr) );
+#if (CHIP != INTEL)
+#define do_int86 do_unused	/* real-mode BIOS calls: PC only */
+#endif
 
 _PROTOTYPE( int do_sdevio, (message *m_ptr) );
 #if ! USE_SDEVIO

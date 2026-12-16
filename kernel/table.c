@@ -32,11 +32,17 @@
 #include "proc.h"
 #include "ipc.h"
 #include <minix/com.h>
+#if (CHIP == INTEL)
 #include <ibm/int86.h>
+#endif
 
 /* Define stack sizes for the kernel tasks included in the system image. */
 #define NO_STACK	0
+#if (CHIP == M68000)
+#define SMALL_STACK	(512 * sizeof(char *))	/* gcc uses more than ACK */
+#else
 #define SMALL_STACK	(128 * sizeof(char *))
+#endif
 #define IDL_S	SMALL_STACK	/* 3 intr, 3 temps, 4 db for Intel */
 #define	HRD_S	NO_STACK	/* dummy task, uses kernel stack */
 #define	TSK_S	SMALL_STACK	/* system and clock task */

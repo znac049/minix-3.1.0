@@ -20,6 +20,21 @@ PUBLIC int do_devio(m_ptr)
 register message *m_ptr;	/* pointer to request message */
 {
 /* Process a single I/O request for byte, word, and long values. */
+#if (CHIP == M68000)
+    /* Devices are memory-mapped: the "port" is the register's address. */
+    phys_bytes addr = (phys_bytes) m_ptr->DIO_PORT;
+    int size = m_ptr->DIO_TYPE == DIO_LONG ? 4 : m_ptr->DIO_TYPE == DIO_WORD ? 2 : 1;
+
+    if (m_ptr->DIO_TYPE != DIO_BYTE && m_ptr->DIO_TYPE != DIO_WORD &&
+        m_ptr->DIO_TYPE != DIO_LONG) return(EINVAL);
+    if (! io_range_ok(addr, (phys_bytes) size) || (size > 1 && (addr & 1)))
+        return(EPERM);
+    if (m_ptr->DIO_REQUEST == DIO_INPUT)
+        m_ptr->DIO_VALUE = io_read(addr, m_ptr->DIO_TYPE);
+    else
+        io_write(addr, m_ptr->DIO_TYPE, (unsigned) m_ptr->DIO_VALUE);
+    return(OK);
+#else
     if (m_ptr->DIO_REQUEST == DIO_INPUT) { 
       switch (m_ptr->DIO_TYPE) {
         case DIO_BYTE: m_ptr->DIO_VALUE = inb(m_ptr->DIO_PORT); break; 
@@ -36,6 +51,7 @@ register message *m_ptr;	/* pointer to request message */
       } 
     }
     return(OK);
+#endif /* CHIP == M68000 */
 }
 
 #endif /* USE_DEVIO */

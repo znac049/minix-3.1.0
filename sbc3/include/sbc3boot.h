@@ -15,7 +15,10 @@
  *   $00000C00-$00000FFF  boot parameters (SBC3_PARAMS_ADDR): "name=value\0"
  *                        strings, ended by an empty string
  *   $00001000-...        the kernel, then each boot module, click aligned
- *   ...-end of bank 0    free (given to PM in the "memory" parameter)
+ *   ...-end of bank 0    free
+ * The "memory" parameter gives PM each bank whole, from 0: the kernel's
+ * tasks have a memory map from 0 to the end of the kernel (their addresses
+ * are physical), and PM takes that and each module out of the first chunk.
  *   $10000000-...        bank 1, if fitted: free
  *
  * Registers at the kernel's entry point:

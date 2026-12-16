@@ -104,7 +104,37 @@ typedef int (*irq_handler_t)(struct irq_hook *);
 #endif /* (CHIP == INTEL) */
 
 #if (CHIP == M68000)
-/* M68000 specific types go here. */
+typedef unsigned long reg_t;	/* machine register */
+
+/* Saved registers of a process. The layout matches struct sigregs in
+ * <sys/sigcontext.h>, and the offsets are used by mpx68030.S (P_* in
+ * sbc3hw.h; sbc3.c checks them at compile time).
+ */
+struct stackframe_s {           /* proc_ptr points here */
+  reg_t retreg;			/* d0 */
+  reg_t d1, d2, d3, d4, d5, d6, d7;
+  reg_t a0, a1, a2, a3, a4, a5;
+  reg_t fp;			/* a6: gcc's frame pointer */
+  reg_t sp;			/* a7: USP for user processes, SSP for tasks */
+  reg_t pc;
+  u16_t psw;			/* SR */
+  u16_t dummy;			/* keeps the size a multiple of 4 */
+};
+
+typedef unsigned long irq_policy_t;	
+typedef unsigned long irq_id_t;	
+
+typedef struct irq_hook {
+  struct irq_hook *next;		/* next hook in chain */
+  int (*handler)(struct irq_hook *);	/* interrupt handler */
+  int irq;				/* IRQ vector number */ 
+  int id;				/* id of this hook */
+  int proc_nr;				/* NONE if not in use */
+  irq_id_t notify_id;			/* id to return on interrupt */
+  irq_policy_t policy;			/* bit mask for policy */
+} irq_hook_t;
+
+typedef int (*irq_handler_t)(struct irq_hook *);
 #endif /* (CHIP == M68000) */
 
 #endif /* TYPE_H */

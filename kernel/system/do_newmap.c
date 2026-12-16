@@ -35,11 +35,7 @@ message *m_ptr;			/* pointer to request message */
   if (src_phys == 0) return(EFAULT);
   phys_copy(src_phys,vir2phys(rp->p_memmap),(phys_bytes)sizeof(rp->p_memmap));
 
-#if (CHIP != M68000)
   alloc_segments(rp);
-#else
-  pmmu_init_proc(rp);
-#endif
   old_flags = rp->p_rts_flags;	/* save the previous value of the flags */
   rp->p_rts_flags &= ~NO_MAP;
   if (old_flags != 0 && rp->p_rts_flags == 0) lock_enqueue(rp);

@@ -41,6 +41,14 @@ int nr;
 	kprintf("\n",NO_NUM);
   }
 
+#if (MACHINE == SBC3)
+  /* Inside the kernel (an exception or interrupt handler), there's no way
+   * to wait for the TTY or a timer: interrupts are masked and IPC traps
+   * can't be made. Stop here.
+   */
+  if (k_reenter >= 0) sbc3_shutdown(RBT_PANIC);
+#endif
+
   /* Abort MINIX. */
   prepare_shutdown(RBT_PANIC);
 }
@@ -130,6 +138,9 @@ int c;					/* character to append */
  * to the output driver if an END_OF_KMESS is encountered. 
  */
   if (c != END_OF_KMESS) {
+#if (MACHINE == SBC3) && SBC3_KMESS_SERIAL
+      sbc3_putc(c);			/* also straight to the console */
+#endif
       kmess.km_buf[kmess.km_next] = c;	/* put normal char in buffer */
       if (kmess.km_size < KMESS_BUF_SIZE)
           kmess.km_size += 1;		

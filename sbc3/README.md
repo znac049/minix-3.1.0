@@ -61,7 +61,7 @@ Boot parameters it supplies (any can be overridden on the command line as
 `name=value`; extra ones are passed on):
 
 ```
-memory=1000:7ff000,10000000:200000     (from the RAM the monitor found)
+memory=0:800000,10000000:200000        (from the RAM the monitor found)
 processor=68030  board=sbc3  cpuclock=<kHz>  image=<path>
 ```
 
@@ -78,11 +78,74 @@ processor=68030  board=sbc3  cpuclock=<kHz>  image=<path>
   text must start with the header in `stub/head.S`.
 - Both use common I&D for now (no `A_SEP`).
 
+## Stage 2: the kernel
+
+The 3.1.0 kernel now builds for the SBC3 with gcc (`kernel/Makefile.sbc3`)
+alongside the PC one. The 68030 parts:
+
+| File | What it is |
+|---|---|
+| `kernel/mpx68030.S` | Entry point (with minixboot's header), saving and restoring processes, the exception, interrupt and IPC trap entries |
+| `kernel/klib68030.S` | `phys_copy`, `phys_memset`, interrupt masking, the IDLE task, MMU and cache control, board reset |
+| `kernel/sbc3.c` | Vector table and MMU setup, per-process page tables, memory-mapped I/O, the PI/T clock, console output, shutdown |
+| `kernel/intr68030.c` | Interrupt hooks and dispatch (in place of `i8259.c`) |
+| `kernel/klibc68030.c` | The few C library functions the kernel needs |
+| `kernel/sbc3hw.h` | Board addresses, vectors and IRQs, offsets for the assembler |
+| `lib/m68k/rts/_ipc.S` | `send`, `receive`, `sendrec`, `notify`, `echo` (the IPC trap) |
+| `sbc3/test2/` | Test programs in the boot processes' slots, and the test image |
+
+The other kernel files have `CHIP == M68000` or `MACHINE == SBC3` sections
+added; the PC code is unchanged.
+
+### How it works
+
+- **Kernel tasks** (IDLE, CLOCK, SYSTEM) run in supervisor mode on their own
+  stacks. Supervisor accesses aren't translated (transparent translation
+  register TT0), so the kernel and its tasks see physical memory.
+- **Every other process** runs in user mode, through page tables built from
+  its memory map (`alloc_segments`): virtual 0 maps to its memory, just as
+  an x86 segment base does. 4 KB pages, the same as a click. The gap between
+  data and stack is unmapped, so a stray access there is a bus error, which
+  the process gets as SIGSEGV.
+- **The kernel** is entered only through the vector table, with interrupts
+  masked. Registers are saved in the process table and the CPU's exception
+  frame is dropped; `restart` builds a new frame for whichever process runs
+  next.
+- **IPC** is `TRAP #1`: d0 = function, d1 = source/destination, a0 =
+  message; result in d0.
+- **Interrupts**: the PI/T timer is the clock (IRQ 0, vector 64, 60 Hz). The
+  68681 will be IRQ 1 (vector 65). Devices are masked at the device itself
+  (`intr68030.c`), as there's no interrupt controller.
+- **Device I/O kernel calls** (`sys_inb`, `sys_outb`, `sys_insw`...) take
+  memory-mapped addresses as the "port", and only in `$800000-$BFFFFF`.
+  `sys_vinb` and friends (16-bit ports) and `sys_segctl` aren't available.
+- **Kernel messages** also go straight to the console (DUART channel A) until
+  there's a TTY driver (`SBC3_KMESS_SERIAL` in `kernel/config.h`).
+- **Shutdown** stops at "Press a key to restart the board" (halt, panic) or
+  restarts the board at once (reboot).
+- Caches are off for now.
+
+`minixboot` now passes `memory=0:...`: the kernel tasks' memory map runs
+from 0 to the end of the kernel (their addresses are physical), and PM
+takes that and each module out of the first chunk.
+
+### Building and testing
+
+```
+make -C kernel -f Makefile.sbc3      # kernel/obj68030/kernel
+make -C sbc3/test2                   # sbc3/test2/test2.img (builds the kernel too)
+```
+
+Copy `test2.img` and the new `minixboot` to the CF card and run
+`minixboot /cf1a/boot/test2.img`. The test programs (see `test2/test2.c`)
+take the slots of pm, fs, rs, tty and init, so they have those processes'
+privileges. pm runs the tests and prints `ok` or `FAIL` for each, then
+shuts Minix down. Two kernel messages are expected along the way: init's
+refused send to tty (`sys_call: ipc mask denied`), and rs's bus error.
+
 ## Next stages
 
-2. Kernel machine layer: `mpx68030.S` (traps, exceptions, context switch),
-   the vector table, PI/T clock, vectored interrupts from the 68681 and the PI/T,
-   the per-process MMU, `phys_copy`. Gets PM and FS running as processes.
-3. 68681 tty, memory driver, init, a RAM-disk root, then a shell.
-4. `at_wini` for the CF interface (IC15 gives /CS1 and INTRQ), libc and
-   the commands built with gcc, a DS1307 driver for `readclock`.
+3. Port the C library and the real servers: PM, FS, RS, init, a 68681 TTY
+   driver and the memory driver (RAM disk root), then a shell.
+4. `at_wini` for the CF interface (IC15 gives /CS1 and INTRQ), the commands,
+   a DS1307 driver for `readclock`. Caches on.
