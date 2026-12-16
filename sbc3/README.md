@@ -105,8 +105,8 @@ added; the PC code is unchanged.
 - **Every other process** runs in user mode, through page tables built from
   its memory map (`alloc_segments`): virtual 0 maps to its memory, just as
   an x86 segment base does. 4 KB pages, the same as a click. The gap between
-  data and stack is unmapped, so a stray access there is a bus error, which
-  the process gets as SIGSEGV.
+  data and stack is mapped too (from stage 6): on the x86 data and stack
+  share a segment, and the stack grows down into the gap unannounced.
 - **The kernel** is entered only through the vector table, with interrupts
   masked. Registers are saved in the process table and the CPU's exception
   frame is dropped; `restart` builds a new frame for whichever process runs

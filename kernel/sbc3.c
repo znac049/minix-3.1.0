@@ -25,8 +25,10 @@
  *            can be used, kept in mmu_root[] per process slot, and the
  *            root pointer's limit cuts the table off after the last one)
  *   level B: 256 page descriptors of 4 KB, from a pool (mmu_pool)
- * Pages in the gap between data and stack are left invalid, so a stray
- * access there is a bus error, which the process gets as SIGSEGV.
+ * The gap between data and stack is mapped too, as on the x86, where data
+ * and stack share one segment: the stack grows down into it without the
+ * kernel or PM being told (a function with a big local array does it), and
+ * PM only checks that brk() leaves room for it.
  */
 
 #include "kernel.h"
@@ -277,16 +279,32 @@ register struct proc *rp;
  */
   struct mem_map *map = rp->p_memmap;
   int top = 0;
+  vir_clicks gap_vir;
 
   if (iskernelp(rp)) return;
 
   free_segments(rp);
+
+  /* Data, the gap and the stack as one, if the gap is in memory between
+   * them, as PM allocates it. (If it isn't, map them separately.)
+   */
+  gap_vir = map[S].mem_vir - map[D].mem_vir;
+  if (map[S].mem_len != 0 && map[S].mem_vir >= map[D].mem_vir &&
+	map[S].mem_phys - map[D].mem_phys == gap_vir) {
+	if (map_pages(rp, map[T].mem_vir, map[T].mem_phys, map[T].mem_len,
+							TRUE, &top) != OK ||
+	    map_pages(rp, map[D].mem_vir, map[D].mem_phys,
+		gap_vir + map[S].mem_len, FALSE, &top) != OK) top = -1;
+  } else
   if (map_pages(rp, map[T].mem_vir, map[T].mem_phys, map[T].mem_len,
 							TRUE, &top) != OK ||
       map_pages(rp, map[D].mem_vir, map[D].mem_phys, map[D].mem_len,
 							FALSE, &top) != OK ||
       map_pages(rp, map[S].mem_vir, map[S].mem_phys, map[S].mem_len,
 							FALSE, &top) != OK) {
+	top = -1;
+  }
+  if (top < 0) {
 	kprintf("alloc_segments: no room to map process %d (%s)\n",
 		proc_nr(rp), rp->p_name);
 	free_segments(rp);		/* it will fault at once */
