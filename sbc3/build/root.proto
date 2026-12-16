@@ -7,6 +7,7 @@ d /tmp 1777
 d /usr 755
 d /usr/bin 755
 d /usr/adm 755
+d /usr/lib 755
 d /root 755
 d /mnt 755
 
@@ -37,5 +38,6 @@ f /etc/ttytab 644 root/ttytab
 f /etc/passwd 644 root/passwd
 f /etc/group 644 root/group
 f /etc/profile 644 root/profile
+f /etc/termcap 644 ../../etc/termcap
 
 # /bin's commands are added by the Makefile

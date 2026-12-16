@@ -64,11 +64,13 @@ init_SRCS = $(TOP)/servers/init/init.c
 
 # ---- commands ----
 # /bin, on both root file systems: the shell (ash) and the basics
-BIN_SIMPLE = cat chmod cp date df env grep head intr kill ls mkdir mknod mount \
-	  od printenv printf printroot pwd rmdir sed sleep sort stty sync tail \
-	  touch umount uname update wc
+BIN_SIMPLE = cat chmod cp date df env getty grep head intr kill login ls mkdir \
+	  mknod mount od printenv printf printroot pwd rmdir sed sleep sort stty \
+	  sync tail touch umount uname update wc
 BIN	= sh halt $(BIN_SIMPLE)
 BIN_LINKS = reboot:halt ln:cp mv:cp rm:cp
+# and on both: getty runs /usr/bin/login, and crypt() runs /usr/lib/pwdauth
+LIB_SIMPLE = pwdauth
 
 # /usr/bin, on the CF root file system only
 USR_SIMPLE = banner basename cal calendar cdiff cgrep chmem chown chroot ci \
@@ -79,10 +81,10 @@ USR_SIMPLE = banner basename cal calendar cdiff cgrep chmem chown chroot ci \
 	  uniq unexpand uud uue which who whoami write xargs yes
 USR_LINKS = uncompress:compress zcat:compress
 
-COMMANDS = $(BIN) $(USR_SIMPLE)
+COMMANDS = $(BIN) $(LIB_SIMPLE) $(USR_SIMPLE)
 
 halt_SRCS = $(TOP)/commands/reboot/halt.c $(TOP)/commands/reboot/log.c
-$(foreach c,$(BIN_SIMPLE) $(USR_SIMPLE),$(eval $(c)_SRCS = $(TOP)/commands/simple/$(c).c))
+$(foreach c,$(BIN_SIMPLE) $(LIB_SIMPLE) $(USR_SIMPLE),$(eval $(c)_SRCS = $(TOP)/commands/simple/$(c).c))
 df_CFLAGS = -I$(TOP)
 
 # ash, from commands/ash: some of its sources are generated, by scripts and
@@ -144,12 +146,13 @@ proto_links = $(foreach l,$(2),echo "l $(1)/$(word 1,$(subst :, ,$(l))) $(1)/$(w
 
 $(O)/bin.proto: Makefile
 	@mkdir -p $(O)
-	( $(call proto_files,/bin,$(BIN)) $(call proto_links,/bin,$(BIN_LINKS)) ) > $@
+	( $(call proto_files,/bin,$(BIN)) $(call proto_links,/bin,$(BIN_LINKS)) \
+	  $(call proto_files,/usr/lib,$(LIB_SIMPLE)) echo "l /usr/bin/login /bin/login" ) > $@
 $(O)/usrbin.proto: Makefile
 	@mkdir -p $(O)
 	( $(call proto_files,/usr/bin,$(USR_SIMPLE)) $(call proto_links,/usr/bin,$(USR_LINKS)) ) > $@
 
-root.img: root.proto $(O)/bin.proto $(addprefix $(O)/,$(addsuffix .aout,$(BIN))) $(ETCFILES) $(TOOLS)/mkfs68
+root.img: root.proto $(O)/bin.proto $(addprefix $(O)/,$(addsuffix .aout,$(BIN) $(LIB_SIMPLE))) $(ETCFILES) $(TOOLS)/mkfs68
 	cat root.proto $(O)/bin.proto > $(O)/root.proto
 	$(TOOLS)/mkfs68 root.img $(ROOT_KB) $(O)/root.proto
 cfroot.img: root.proto cfroot.proto $(O)/bin.proto $(O)/usrbin.proto \

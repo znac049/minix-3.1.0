@@ -1,4 +1,3 @@
-# /etc/ttytab - terminals init starts a program on
-#
-# name		type	program		init
-console		-	sh
+# /etc/ttytab - terminals: name, type (for $TERM), getty command
+# The console is DUART channel A, usually a terminal emulator: a VT100.
+console		vt100		getty
