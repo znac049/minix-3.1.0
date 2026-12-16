@@ -4,13 +4,16 @@
 /*===========================================================================*
  *		This section contains user-settable parameters		     *
  *===========================================================================*/
+#ifndef _MINIX_MACHINE
 #define _MINIX_MACHINE       _MACHINE_IBM_PC
+#endif
 
 #define _MACHINE_IBM_PC             1	/* any  8088 or 80x86-based system */
 #define _MACHINE_SUN_4             40	/* any Sun SPARC-based system */
 #define _MACHINE_SUN_4_60	   40	/* Sun-4/60 (aka SparcStation 1 or Campus) */
 #define _MACHINE_ATARI             60	/* ATARI ST/STe/TT (68000/68030) */
 #define _MACHINE_MACINTOSH         62	/* Apple Macintosh (68000) */
+#define _MACHINE_SBC3              64	/* Mega-Micros SBC3 (68030) */
 
 /* Word size in bytes (a constant equal to sizeof(int)). */
 #if __ACK__ || __GNUC__
@@ -37,7 +40,8 @@
 #define _MINIX_CHIP          _CHIP_INTEL
 #endif
 
-#if (_MINIX_MACHINE == _MACHINE_ATARI) || (_MINIX_MACHINE == _MACHINE_MACINTOSH)
+#if (_MINIX_MACHINE == _MACHINE_ATARI) || (_MINIX_MACHINE == _MACHINE_MACINTOSH) || \
+    (_MINIX_MACHINE == _MACHINE_SBC3)
 #define _MINIX_CHIP         _CHIP_M68000
 #endif
 

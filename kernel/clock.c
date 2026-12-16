@@ -132,10 +132,14 @@ PRIVATE void init_clock()
   /* Initialize the CLOCK's interrupt hook. */
   clock_hook.proc_nr = CLOCK;
 
+#if (MACHINE == SBC3)
+  sbc3_clock_init();			/* PI/T timer at HZ */
+#else
   /* Initialize channel 0 of the 8253A timer to, e.g., 60 Hz. */
   outb(TIMER_MODE, SQUARE_WAVE);	/* set timer to run continuously */
   outb(TIMER0, TIMER_COUNT);		/* load timer low byte */
   outb(TIMER0, TIMER_COUNT >> 8);	/* load timer high byte */
+#endif
   put_irq_handler(&clock_hook, CLOCK_IRQ, clock_handler);/* register handler */
   enable_irq(&clock_hook);		/* ready for clock interrupts */
 }
@@ -146,9 +150,13 @@ PRIVATE void init_clock()
 PUBLIC void clock_stop()
 {
 /* Reset the clock to the BIOS rate. (For rebooting) */
+#if (MACHINE == SBC3)
+  sbc3_clock_stop();
+#else
   outb(TIMER_MODE, 0x36);
   outb(TIMER0, 0);
   outb(TIMER0, 0);
+#endif
 }
 
 /*===========================================================================*
@@ -183,8 +191,13 @@ irq_hook_t *hook;
  */
   register unsigned ticks;
 
+#if (MACHINE == SBC3)
+  /* Acknowledge the PI/T's interrupt. */
+  sbc3_clock_ack();
+#else
   /* Acknowledge the PS/2 clock interrupt. */
   if (machine.ps_mca) outb(PORT_B, inb(PORT_B) | CLOCK_ACK_BIT);
+#endif
 
   /* Get number of ticks and update realtime. */
   ticks = lost_ticks + 1;
@@ -264,6 +277,9 @@ PUBLIC unsigned long read_clock()
  * reaches zero. A hardware interrupt (clock tick) occurs when the counter
  * gets to zero and restarts its cycle.  
  */
+#if (MACHINE == SBC3)
+  return sbc3_read_clock();
+#else
   unsigned count;
 
   outb(TIMER_MODE, LATCH_COUNT);
@@ -271,4 +287,5 @@ PUBLIC unsigned long read_clock()
   count |= (inb(TIMER0) << 8);
   
   return count;
+#endif
 }

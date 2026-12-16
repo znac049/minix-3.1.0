@@ -2,11 +2,16 @@
 #ifndef CONST_H
 #define CONST_H
 
+#include <minix/config.h>
+#if (CHIP == INTEL)
 #include <ibm/interrupt.h>	/* interrupt numbers and hardware vectors */
 #include <ibm/ports.h>		/* port addresses and magic numbers */
 #include <ibm/bios.h>		/* BIOS addresses, sizes and magic numbers */
 #include <ibm/cpu.h>		/* BIOS addresses, sizes and magic numbers */
-#include <minix/config.h>
+#endif
+#if (MACHINE == SBC3)
+#include "sbc3hw.h"		/* SBC3 addresses, vectors and IRQs */
+#endif
 #include "config.h"
 
 /* To translate an address in kernel space to a physical address.  This is
@@ -73,7 +78,24 @@
 #endif /* (CHIP == INTEL) */
 
 #if (CHIP == M68000)
-/* M68000 specific constants go here. */
+#define INIT_PSW      0x0000	/* initial SR: user mode, all interrupts */
+#define INIT_TASK_PSW 0x2000	/* initial SR for tasks: supervisor mode */
+#define TRACEBIT      0x8000	/* T1: trace on every instruction */
+#define SETPSW(rp, new)		/* only the condition codes may be set */ \
+	((rp)->p_reg.psw = (rp)->p_reg.psw & ~0x1F | (new) & 0x1F)
+
+/* Disable/ enable hardware interrupts (klib68030.S). The parameters of
+ * lock() and unlock() are used when debugging is enabled (debug.h).
+ * Unlike the PC's cli/sti, unlock() puts back the interrupt mask lock()
+ * found, so that the lock_*() gateways, when called inside the kernel
+ * (from cause_sig() after an exception, for example), don't enable
+ * interrupts there: the 68030 kernel isn't reentrant. lock() and unlock()
+ * must be used in pairs in the same block.
+ */
+#define lock(c, v)	{ unsigned lock_sr = intr_save();
+#define unlock(c)	intr_restore(lock_sr); }
+
+#define NR_MEMS            8	/* memory chunks from the "memory" parameter */
 #endif /* (CHIP == M68000) */
 
 #endif /* CONST_H */

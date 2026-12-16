@@ -78,9 +78,28 @@ FORWARD _PROTOTYPE( void pick_proc, (void) );
 #endif /* (CHIP == INTEL) */
 
 #if (CHIP == M68000)
-/* M68000 does not have cp_mess() in assembly like INTEL. Declare prototype
- * for cp_mess() here and define the function below. Also define CopyMess. 
+/* M68000 does not have cp_mess() in assembly like INTEL. The kernel sees
+ * physical memory, so it's a phys_copy() and setting the source.
  */
+FORWARD _PROTOTYPE( void cp_mess, (int src, phys_clicks src_clicks,
+	vir_bytes src_offset, phys_clicks dst_clicks, vir_bytes dst_offset));
+#define CopyMess(s,sp,sm,dp,dm) \
+	cp_mess(s, (sp)->p_memmap[D].mem_phys,	\
+		 (vir_bytes)sm, (dp)->p_memmap[D].mem_phys, (vir_bytes)dm)
+
+PRIVATE void cp_mess(src, src_clicks, src_offset, dst_clicks, dst_offset)
+int src;			/* sender process */
+phys_clicks src_clicks;		/* base of sender's data segment */
+vir_bytes src_offset;		/* message's offset in it */
+phys_clicks dst_clicks;		/* base of receiver's data segment */
+vir_bytes dst_offset;		/* where the message goes */
+{
+  phys_bytes dst = ((phys_bytes) dst_clicks << CLICK_SHIFT) + dst_offset;
+
+  phys_copy(((phys_bytes) src_clicks << CLICK_SHIFT) + src_offset, dst,
+	(phys_bytes) sizeof(message));
+  ((message *) dst)->m_source = src;
+}
 #endif /* (CHIP == M68000) */
 
 /*===========================================================================*

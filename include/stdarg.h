@@ -21,7 +21,14 @@
 #ifndef _STDARG_H
 #define _STDARG_H
 
-#ifdef __GNUC__
+#if defined(__GNUC__) && __GNUC__ >= 3
+/* Modern gcc (the SBC3 port's compiler) has the macros built in. */
+typedef __builtin_va_list va_list;
+#define va_start(ap, parmN)	__builtin_va_start(ap, parmN)
+#define va_arg(ap, type)	__builtin_va_arg(ap, type)
+#define va_end(ap)		__builtin_va_end(ap)
+
+#elif defined(__GNUC__)
 /* The GNU C-compiler uses its own, but similar varargs mechanism. */
 
 typedef char *va_list;

@@ -80,6 +80,16 @@ struct sigregs {
   short sr_psw;
   short sr_dummy;		/* make size multiple of 4 for system.c */
 };
+
+struct sigframe {		/* stack frame created for signalled process */
+  _PROTOTYPE( void (*sf_retadr), (void) );	/* handler returns here */
+  int sf_signo;			/* the handler's arguments: */
+  int sf_code;			/*   (signo, code, scp) */
+  struct sigcontext *sf_scp;
+  int sf_fp;			/* saved a6: frame chain for debuggers */
+  _PROTOTYPE( void (*sf_retadr2), (void) );
+  struct sigcontext *sf_scpcopy;
+};
 #else
 #include "error, _MINIX_CHIP is not supported"
 #endif
@@ -115,7 +125,7 @@ struct sigcontext {
 #define sc_ss sc_regs.sr_ss
 #endif /* _MINIX_CHIP == _CHIP_INTEL */
 
-#if (_MINIX_CHIP == M68000)
+#if (_MINIX_CHIP == _CHIP_M68000)
 #define sc_retreg sc_regs.sr_retreg
 #define sc_d1 sc_regs.sr_d1
 #define sc_d2 sc_regs.sr_d2
@@ -134,7 +144,7 @@ struct sigcontext {
 #define sc_sp sc_regs.sr_sp
 #define sc_pc sc_regs.sr_pc
 #define sc_psw sc_regs.sr_psw
-#endif /* _MINIX_CHIP == M68000 */
+#endif /* _MINIX_CHIP == _CHIP_M68000 */
 
 /* Values for sc_flags.  Must agree with <minix/jmp_buf.h>. */
 #define SC_SIGCONTEXT	2	/* nonzero when signal context is included */

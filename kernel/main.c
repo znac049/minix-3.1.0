@@ -107,6 +107,17 @@ PUBLIC void main()
 	text_clicks = (e_hdr.a_text + CLICK_SIZE-1) >> CLICK_SHIFT;
 	if (!(e_hdr.a_flags & A_SEP)) text_clicks = 0;	   /* common I&D */
 	data_clicks = (e_hdr.a_total + CLICK_SIZE-1) >> CLICK_SHIFT;
+#if (CHIP == M68000)
+	/* The kernel is linked at its load address and runs untranslated, so
+	 * its tasks' addresses are physical: their map starts at 0 and runs
+	 * to the end of the kernel's memory. (PM takes it all out of the
+	 * free memory, as the "memory" parameter starts at 0 too.)
+	 */
+	if (iskerneln(proc_nr(rp))) {
+		data_clicks += text_base;
+		text_base = 0;
+	}
+#endif
 	rp->p_memmap[T].mem_phys = text_base;
 	rp->p_memmap[T].mem_len  = text_clicks;
 	rp->p_memmap[D].mem_phys = text_base + text_clicks;
@@ -175,6 +186,9 @@ PRIVATE void announce(void)
   kprintf("\nMINIX %s.%s. "
   "Copyright 2006, Vrije Universiteit, Amsterdam, The Netherlands\n",
       OS_RELEASE, OS_VERSION);
+#if (MACHINE == SBC3)
+  kprintf("Mega-Micros SBC3, 68030\n\n");
+#endif
 #if (CHIP == INTEL)
   /* Real mode, or 16/32-bit protected mode? */
   kprintf("Executing in %s mode.\n\n",
@@ -243,8 +257,16 @@ timer_t *tp;
  * monitor), RBT_MONITOR (execute given code), RBT_RESET (hard reset). 
  */
   int how = tmr_arg(tp)->ta_int;
+#if (CHIP == INTEL)
   u16_t magic; 
+#endif
 
+#if (MACHINE == SBC3)
+  intr_disable();
+  clock_stop();
+  sbc3_shutdown(how);
+#endif
+#if (CHIP == INTEL)
   /* Now mask all interrupts, including the clock, and stop the clock. */
   outb(INT_CTLMASK, ~0); 
   clock_stop();
@@ -267,5 +289,6 @@ timer_t *tp;
   magic = STOP_MEM_CHECK;
   phys_copy(vir2phys(&magic), SOFT_RESET_FLAG_ADDR, SOFT_RESET_FLAG_SIZE);
   level0(reset);
+#endif /* (CHIP == INTEL) */
 }
 

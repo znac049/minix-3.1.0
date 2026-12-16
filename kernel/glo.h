@@ -54,7 +54,13 @@ EXTERN _PROTOTYPE( void (*level0_func), (void) );
 #endif /* (CHIP == INTEL) */
 
 #if (CHIP == M68000)
-/* M68000 specific variables go here. */
+EXTERN irq_hook_t irq_hooks[NR_IRQ_HOOKS];	/* hooks for general use */
+EXTERN irq_hook_t *irq_handlers[NR_IRQ_VECTORS];/* list of IRQ handlers */
+EXTERN int irq_actids[NR_IRQ_VECTORS];		/* IRQ ID bits active */
+EXTERN int irq_use;				/* map of all in-use irq's */
+EXTERN int mon_return;			/* always 0: Minix overwrites the monitor */
+extern struct boot_image image[]; 	/* system image processes */
+extern char *t_stack[];			/* task stack space */
 #endif
 
 #endif /* GLO_H */

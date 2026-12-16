@@ -43,6 +43,13 @@
 #define USE_PHYSVCOPY  	   1	/* vector with physical copy requests */
 #define USE_MEMSET  	   1	/* write char to a given memory area */
 
+#if (CHIP == M68000)
+#undef USE_SEGCTL
+#define USE_SEGCTL	   0	/* no segments: nothing to set up */
+#undef USE_VDEVIO
+#define USE_VDEVIO	   0	/* (port,value) pairs have 16-bit ports */
+#endif
+
 /* Length of program names stored in the process table. This is only used
  * for the debugging dumps that can be generated with the IS server. The PM
  * server keeps its own copy of the program name.  
@@ -70,7 +77,11 @@
 #define VCOPY_VEC_SIZE    16		/* max elements per VCOPY request */
 
 /* How many bytes for the kernel stack. Space allocated in mpx.s. */
+#if (CHIP == M68000)
+#define K_STACK_BYTES   4096	/* gcc's frames are bigger than ACK's */
+#else
 #define K_STACK_BYTES   1024	
+#endif
 
 /* This section allows to enable kernel debugging and timing functionality.
  * For normal operation all options should be disabled.
@@ -78,6 +89,11 @@
 #define DEBUG_SCHED_CHECK  0	/* sanity check of scheduling queues */
 #define DEBUG_LOCK_CHECK   0	/* kernel lock() sanity check */
 #define DEBUG_TIME_LOCKS   0	/* measure time spent in locks */
+
+/* SBC3: copy kernel messages straight to the console (DUART channel A) as
+ * well as to the message buffer. Needed until there's a TTY driver.
+ */
+#define SBC3_KMESS_SERIAL  1
 
 #endif /* CONFIG_H */
 

@@ -23,7 +23,7 @@ struct proc {
 #endif 
 
 #if (CHIP == M68000)
-/* M68000 specific registers and FPU details go here. */
+  unsigned long p_crp[2];	/* 68030 MMU root pointer (user processes) */
 #endif 
 
   proc_nr_t p_nr;		/* number of this process (for fast access) */

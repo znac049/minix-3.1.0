@@ -29,6 +29,7 @@
 #define SUN_4_60     _MACHINE_SUN_4_60
 #define ATARI        _MACHINE_ATARI
 #define MACINTOSH    _MACHINE_MACINTOSH
+#define SBC3         _MACHINE_SBC3
 
 /* Number of slots in the process table for non-kernel processes. The number
  * of system processes defines how many processes with special privileges 

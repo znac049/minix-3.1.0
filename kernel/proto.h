@@ -145,7 +145,65 @@ _PROTOTYPE( void alloc_segments, (struct proc *rp)			);
 #endif /* (CHIP == INTEL) */
 
 #if (CHIP == M68000)
-/* M68000 specific prototypes go here. */
+/* exception.c */
+_PROTOTYPE( void exception, (unsigned vec_nr)				);
+
+/* intr68030.c */
+_PROTOTYPE( void intr_init, (int mine)					);
+_PROTOTYPE( void intr_handle, (irq_hook_t *hook)			);
+_PROTOTYPE( void put_irq_handler, (irq_hook_t *hook, int irq,
+						irq_handler_t handler)	);
+_PROTOTYPE( void rm_irq_handler, (irq_hook_t *hook)			);
+_PROTOTYPE( void enable_irq, (irq_hook_t *hook)				);
+_PROTOTYPE( int disable_irq, (irq_hook_t *hook)				);
+_PROTOTYPE( void irq_dispatch, (unsigned vec_nr)			);
+
+/* klib68030.S */
+_PROTOTYPE( void intr_disable, (void)					);
+_PROTOTYPE( void intr_enable, (void)					);
+_PROTOTYPE( unsigned intr_save, (void)					);
+_PROTOTYPE( void intr_restore, (unsigned sr)				);
+_PROTOTYPE( void phys_copy, (phys_bytes source, phys_bytes dest,
+		phys_bytes count)					);
+_PROTOTYPE( void phys_memset, (phys_bytes source, unsigned long pattern,
+		phys_bytes count)					);
+_PROTOTYPE( void idle_task, (void)					);
+_PROTOTYPE( void level0, (void (*func)(void))				);
+_PROTOTYPE( unsigned long read_cpu_flags, (void)			);
+_PROTOTYPE( void set_vbr, (void *vbr)					);
+_PROTOTYPE( void mmu_set_tc, (unsigned long tc)				);
+_PROTOTYPE( void mmu_set_tt0, (unsigned long tt)			);
+_PROTOTYPE( void mmu_set_tt1, (unsigned long tt)			);
+_PROTOTYPE( void mmu_set_crp, (unsigned long *crp)			);
+_PROTOTYPE( void cache_set, (unsigned long cacr)			);
+_PROTOTYPE( void board_reset, (void)					);
+
+/* mpx68030.S */
+_PROTOTYPE( void restart, (void)					);
+_PROTOTYPE( void exc_entry, (void)					);
+_PROTOTYPE( void irq_entry, (void)					);
+_PROTOTYPE( void ipc_entry, (void)					);
+_PROTOTYPE( void spurious_entry, (void)					);
+
+/* sbc3.c */
+_PROTOTYPE( void prot_init, (void)					);
+_PROTOTYPE( phys_bytes seg2phys, (U16_t seg)				);
+_PROTOTYPE( void enable_iop, (struct proc *pp)				);
+_PROTOTYPE( void alloc_segments, (struct proc *rp)			);
+_PROTOTYPE( void free_segments, (struct proc *rp)			);
+_PROTOTYPE( int io_range_ok, (phys_bytes addr, phys_bytes len)		);
+_PROTOTYPE( unsigned io_read, (phys_bytes addr, int type)		);
+_PROTOTYPE( void io_write, (phys_bytes addr, int type, unsigned value)	);
+_PROTOTYPE( void phys_insb, (phys_bytes port, phys_bytes buf, size_t count));
+_PROTOTYPE( void phys_insw, (phys_bytes port, phys_bytes buf, size_t count));
+_PROTOTYPE( void phys_outsb, (phys_bytes port, phys_bytes buf, size_t count));
+_PROTOTYPE( void phys_outsw, (phys_bytes port, phys_bytes buf, size_t count));
+_PROTOTYPE( void sbc3_putc, (int c)					);
+_PROTOTYPE( void sbc3_clock_init, (void)				);
+_PROTOTYPE( void sbc3_clock_ack, (void)					);
+_PROTOTYPE( void sbc3_clock_stop, (void)				);
+_PROTOTYPE( unsigned long sbc3_read_clock, (void)			);
+_PROTOTYPE( void sbc3_shutdown, (int how)				);
 #endif /* (CHIP == M68000) */
 
 #endif /* PROTO_H */

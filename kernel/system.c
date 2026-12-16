@@ -216,10 +216,13 @@ int source;
 
   source %= RANDOM_SOURCES;
   r_next= krandom.bin[source].r_next;
+#if (CHIP == INTEL)
   if (machine.processor > 486) {
       read_tsc(&tsc_high, &tsc_low);
       krandom.bin[source].r_buf[r_next] = tsc_low;
-  } else {
+  } else
+#endif
+  {
       krandom.bin[source].r_buf[r_next] = read_clock();
   }
   if (krandom.bin[source].r_size < RANDOM_ELEMENTS) {
@@ -375,11 +378,13 @@ vir_bytes bytes;		/* # of bytes to be copied */
  * since no one uses the first BIOS interrupt vector.  
  */
 
+#if (CHIP == INTEL)
   /* Check all acceptable ranges. */
   if (vir_addr >= BIOS_MEM_BEGIN && vir_addr + bytes <= BIOS_MEM_END)
   	return (phys_bytes) vir_addr;
   else if (vir_addr >= BASE_MEM_TOP && vir_addr + bytes <= UPPER_MEM_END)
   	return (phys_bytes) vir_addr;
+#endif
   kprintf("Warning, error in umap_bios, virtual address 0x%x\n", vir_addr);
   return 0;
 }
