@@ -1,4 +1,5 @@
-# Root file system for the SBC3 stage 3 image (sbc3/tools/mkfs68)
+# Root file system for the SBC3's boot image (sbc3/tools/mkfs68); the CF
+# root file system adds cfroot.proto to it.
 d /bin 755
 d /dev 755
 d /etc 755
@@ -7,6 +8,7 @@ d /usr 755
 d /usr/bin 755
 d /usr/adm 755
 d /root 755
+d /mnt 755
 
 c /dev/console 600 4 0
 c /dev/tty 666 5 0
@@ -17,6 +19,18 @@ b /dev/ram 600 1 0
 b /dev/boot 600 1 4
 c /dev/zero 644 1 5
 c /dev/log 222 15 0
+
+# The CF cards (sbc3_cf): socket 0 is d0, socket 1 d1
+b /dev/c0d0 600 3 0
+b /dev/c0d0p0 600 3 1
+b /dev/c0d0p1 600 3 2
+b /dev/c0d0p2 600 3 3
+b /dev/c0d0p3 600 3 4
+b /dev/c0d1 600 3 5
+b /dev/c0d1p0 600 3 6
+b /dev/c0d1p1 600 3 7
+b /dev/c0d1p2 600 3 8
+b /dev/c0d1p3 600 3 9
 
 f /etc/rc 644 root/rc
 f /etc/ttytab 644 root/ttytab

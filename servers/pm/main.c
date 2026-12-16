@@ -183,6 +183,9 @@ PRIVATE void pm_init()
   if ((s=sys_getmonparams(monitor_params, sizeof(monitor_params))) != OK)
       panic(__FILE__,"get monitor params failed",s);
   get_mem_chunks(mem_chunks);
+#if (MACHINE == SBC3)
+  init_boottime();		/* time of day, from the boot loader */
+#endif
   if ((s=sys_getkinfo(&kinfo)) != OK)
       panic(__FILE__,"get kernel info failed",s);
 

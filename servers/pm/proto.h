@@ -86,6 +86,9 @@ _PROTOTYPE( void check_pending, (struct mproc *rmp)			);
 
 /* time.c */
 _PROTOTYPE( int do_stime, (void)					);
+#if (MACHINE == SBC3)
+_PROTOTYPE( void init_boottime, (void)				);
+#endif
 _PROTOTYPE( int do_time, (void)						);
 _PROTOTYPE( int do_times, (void)					);
 _PROTOTYPE( int do_gettimeofday, (void)					);

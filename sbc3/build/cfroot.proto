@@ -1,0 +1,7 @@
+
+# Added for the 64 MB root file system on the CF card (cfroot.img)
+d /home 755
+d /usr/src 755
+d /usr/tmp 1777
+d /usr/local 755
+d /usr/local/bin 755

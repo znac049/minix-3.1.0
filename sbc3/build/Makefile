@@ -1,10 +1,17 @@
-# Stage 3: Minix 3.1.0 for the SBC3, built on a host with gcc.
+# Minix 3.1.0 for the SBC3, built on a host with gcc.
 #
-#   make            minix.img: the kernel, the servers and drivers of the
-#                   boot image, and a root file system with a shell
-#   make info       where minixboot will load it
+#   make            minix.img:   the kernel, the servers and drivers of the
+#                                boot image, and a 1 MB root file system
+#                                (RAM disk) with a shell
+#                   minixcf.img: the same without the root file system, for
+#                                a root on the CF card
+#                   cfroot.img:  a 64 MB root file system for that: write it
+#                                to a partition of type 81 (Minix)
+#   make info       where minixboot will load minix.img
 #
-# Copy minix.img to the CF card and run "minixboot /cf0a/boot/minix.img".
+# Copy minix.img to the CF card and run "minixboot /cf0a/boot/minix.img";
+# or with cfroot.img written to, say, the second partition of the card in
+# socket 0, "minixboot /cf0a/boot/minixcf.img rootdev=c0d0p1".
 
 CROSS	?= m68k-linux-gnu-
 CC	= $(CROSS)gcc
@@ -46,7 +53,9 @@ memory_LIBS = -lsys -lsysutil
 log_SRCS = $(addprefix $(TOP)/drivers/log/,log.c diag.c kputc.c) \
 	   $(TOP)/drivers/libdriver/driver.c
 log_LIBS = -lsys -lsysutil
-driver_SRCS = nodriver.c
+driver_SRCS = $(TOP)/drivers/sbc3_cf/sbc3_cf.c $(TOP)/drivers/libdriver/driver.c \
+	      $(TOP)/drivers/libdriver/drvlib.c
+driver_LIBS = -lsys -lsysutil
 init_SRCS = $(TOP)/servers/init/init.c
 
 # ---- commands on the root file system ----
@@ -58,7 +67,7 @@ sh_SRCS	= $(wildcard $(TOP)/commands/sh/sh[1-6].c)
 halt_SRCS = $(TOP)/commands/reboot/halt.c $(TOP)/commands/reboot/log.c
 $(foreach c,$(SIMPLE),$(eval $(c)_SRCS = $(TOP)/commands/simple/$(c).c))
 
-all: minix.img
+all: minix.img minixcf.img cfroot.img
 
 # ---- linking a program ----
 # obj/<prog>/<file>.o from each source; then link and convert to a.out
@@ -77,12 +86,20 @@ $(foreach m,$(MODULES),$(eval $(call PROGRAM,$(m),$(STACK_SERVER))))
 $(foreach c,$(COMMANDS),$(eval $(call PROGRAM,$(c),$(STACK_CMD))))
 
 # ---- the root file system and the boot image ----
-root.img: root.proto $(addprefix $(O)/,$(addsuffix .aout,$(COMMANDS))) root/rc root/ttytab $(TOOLS)/mkfs68
+ROOTFILES = $(addprefix $(O)/,$(addsuffix .aout,$(COMMANDS))) root/rc root/ttytab \
+	    $(TOOLS)/mkfs68
+root.img: root.proto $(ROOTFILES)
 	$(TOOLS)/mkfs68 root.img 1024 root.proto
+cfroot.img: root.proto cfroot.proto $(ROOTFILES)
+	cat root.proto cfroot.proto > $(O)/cfroot.proto
+	$(TOOLS)/mkfs68 -i 8192 cfroot.img 65536 $(O)/cfroot.proto
 
 minix.img: $(KERNEL) $(addprefix $(O)/,$(addsuffix .aout,$(MODULES))) root.img $(TOOLS)/mkimage
 	$(TOOLS)/mkimage $@ kernel=$(KERNEL) $(foreach m,$(MODULES),$(m)=$(O)/$(m).aout) \
 		boot=img:root.img
+
+minixcf.img: $(KERNEL) $(addprefix $(O)/,$(addsuffix .aout,$(MODULES))) $(TOOLS)/mkimage
+	$(TOOLS)/mkimage $@ kernel=$(KERNEL) $(foreach m,$(MODULES),$(m)=$(O)/$(m).aout)
 
 info: minix.img $(TOOLS)/imginfo
 	$(TOOLS)/imginfo $< 800000 200000
@@ -95,7 +112,7 @@ $(TOOLS)/%: $(TOOLS)/%.c $(TOOLS)/../include/sbc3boot.h $(TOOLS)/../include/sbc3
 	$(MAKE) -C $(TOOLS) $*
 
 clean:
-	rm -rf $(O) minix.img root.img
+	rm -rf $(O) minix.img minixcf.img root.img cfroot.img
 
 .PHONY: all info clean FORCE
 .SECONDARY:

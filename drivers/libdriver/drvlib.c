@@ -144,6 +144,19 @@ unsigned long extbase;	/* sector offset of the base extended partition */
   } while ((offset = nextoffset) != 0);
 }
 
+#if (CHIP == M68000)
+/*============================================================================*
+ *				le32					      *
+ *============================================================================*/
+PRIVATE unsigned long le32(v)
+unsigned long v;
+{
+/* Byte-swap a 32-bit value that was stored little-endian. */
+  return ((v >> 24) & 0xFF) | ((v >> 8) & 0xFF00) |
+	 ((v << 8) & 0xFF0000) | ((v << 24) & 0xFF000000);
+}
+#endif
+
 /*============================================================================*
  *				get_part_table				      *
  *============================================================================*/
@@ -174,6 +187,16 @@ struct part_entry *table;	/* four entries */
 	return 0;
   }
   memcpy(table, (partbuf + PART_TABLE_OFF), NR_PARTITIONS * sizeof(table[0]));
+#if (CHIP == M68000)
+  /* Partition tables are the PC's: their sector numbers are little-endian. */
+  {
+	int i;
+	for (i = 0; i < NR_PARTITIONS; i++) {
+		table[i].lowsec = le32(table[i].lowsec);
+		table[i].size = le32(table[i].size);
+	}
+  }
+#endif
   return 1;
 }
 

@@ -21,12 +21,17 @@
  *     kernel, and PM takes the kernel and each module out of the first chunk)
  *   processor=68030  board=sbc3  image=<image path>
  *   cpuclock=<kHz>       (if the monitor can report it)
+ *   boottime=<seconds since 1970>  (from the monitor's RTC, if it has one)
  * and if the image ends with a root file system image (mkimage's img:),
  *   rootdev=260  ramimagedev=260  ramsize=0   (/dev/boot: major 1, minor 4)
- * and for FS, which maps the boot image's driver process to a controller,
- *   label=none  controller=c0
+ * and for FS, which maps the boot image's driver process (the CF driver)
+ * to a controller,
+ *   label=cf  controller=c0
  * Each name=value on the command line is added, or replaces the default of
- * the same name.
+ * the same name. rootdev can be given as a device name, as Minix's boot
+ * monitor allows: c0d0p0 (or c0d0, c0d0p0s0; d0 is socket 0, d1 socket 1),
+ * ram or boot. An image without a root file system needs one, e.g.
+ *   minixboot /cf0a/boot/minixcf.img rootdev=c0d0p1
  */
 
 #include <stdio.h>
@@ -188,6 +193,62 @@ static int set_param(const char *s) {
 }
 
 /*
+ * The index of a parameter, or -1 if it isn't set.
+ */
+static int find_param(const char *name) {
+    size_t len = strlen(name);
+
+    for (int i = 0; i < num_params; i++) {
+        if (params[i].name_len == len && strncmp(params[i].name, name, len) == 0) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+/*
+ * A root device's number, from its name: ram, boot, or c0d<d>[p<p>[s<s>]]
+ * (the CF driver's minor devices, numbered as the AT driver's are), or a
+ * number. Returns -1 for a name it doesn't know.
+ */
+static int dev_number(const char *name) {
+    int d, p, s;
+    const char *c = name;
+
+    if (*c >= '0' && *c <= '9') {
+        return atoi(name);
+    }
+    if (strcmp(name, "ram") == 0) {
+        return 0x100;                                   // major 1, minor 0
+    }
+    if (strcmp(name, "boot") == 0) {
+        return 0x104;                                   // major 1, minor 4
+    }
+    if (strncmp(c, "c0d", 3) != 0 || c[3] < '0' || c[3] > '1') {
+        return -1;
+    }
+    d = c[3] - '0';
+    c += 4;
+    if (*c == '\0') {
+        return 0x300 | (d * 5);                         // the whole card
+    }
+    if (c[0] != 'p' || c[1] < '0' || c[1] > '3') {
+        return -1;
+    }
+    p = c[1] - '0';
+    c += 2;
+    if (*c == '\0') {
+        return 0x300 | (d * 5 + 1 + p);                 // a partition
+    }
+    if (c[0] != 's' || c[1] < '0' || c[1] > '3' || c[2] != '\0') {
+        return -1;
+    }
+    s = c[1] - '0';
+    return 0x300 | (128 + (d * 4 + p) * 4 + s);         // a subpartition
+}
+
+/*
  * Pack the parameters as the kernel wants them: "name=value\0" each, then
  * an empty string. Returns the size, or 0 if they don't fit.
  */
@@ -294,6 +355,7 @@ static void usage(void) {
 
 int main(int argc, char *argv[]) {
     static char memory_param[64], clock_param[32], image_param[96];
+    static char time_param[32], rootdev_param[32];
     uint32_t tramp_size = boot_trampoline_end - boot_trampoline;
     uint32_t lo = SBC3_LOAD_LOW, hi = 0, size, image, tramp, stack_top, psize;
     ram_bank_t banks[NUM_BANKS];
@@ -348,6 +410,16 @@ int main(int argc, char *argv[]) {
     }
     set_param(image_param);
 
+    // The time of day, if the monitor has an RTC with a sensible time in it
+    {
+        int now = syscall(BIOS_TIME, 0, 0, 0);
+
+        if (now > 0) {
+            sprintf(time_param, "boottime=%d", now);
+            set_param(time_param);
+        }
+    }
+
     for (; argi < argc; argi++) {
         if (set_param(argv[argi]) != OK) {
             usage();
@@ -392,18 +464,31 @@ int main(int argc, char *argv[]) {
 
     // A root file system image at the end: FS mounts it as /dev/boot
     if (modules[nmods - 1].hdr.a_flags & SBC3_A_IMG) {
-        int i, given = 0;
-
-        for (i = 0; i < num_params; i++) {
-            if (params[i].name_len == 7 && strncmp(params[i].name, "rootdev", 7) == 0) {
-                given = 1;
-            }
-        }
-        if (!given) {
+        if (find_param("rootdev") < 0) {
             set_param("rootdev=260");
             set_param("ramimagedev=260");
             set_param("ramsize=0");
         }
+    }
+    else if (find_param("rootdev") < 0) {
+        printf("The image has no root file system: say where it is, e.g. rootdev=c0d0p1\n");
+        close(fd);
+        return 1;
+    }
+
+    // rootdev, as a number
+    {
+        int i = find_param("rootdev");
+        int dev = dev_number(params[i].value);
+
+        if (dev < 0) {
+            printf("Unknown root device '%s': use c0d<0-1>[p<0-3>[s<0-3>]], ram or boot\n",
+                params[i].value);
+            close(fd);
+            return 1;
+        }
+        sprintf(rootdev_param, "rootdev=%d", dev);
+        set_param(rootdev_param);
     }
 
     // FS maps the boot image's "driver" process onto a controller
@@ -414,7 +499,7 @@ int main(int argc, char *argv[]) {
             if (params[i].name_len == 5 && strncmp(params[i].name, "label", 5) == 0) have_label = 1;
             if (params[i].name_len == 10 && strncmp(params[i].name, "controller", 10) == 0) have_ctrl = 1;
         }
-        if (!have_label) set_param("label=none");
+        if (!have_label) set_param("label=cf");
         if (!have_ctrl) set_param("controller=c0");
     }
 

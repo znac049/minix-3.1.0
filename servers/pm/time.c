@@ -12,6 +12,7 @@
 #include <signal.h>
 #include "mproc.h"
 #include "param.h"
+#include <stdlib.h>
 
 PRIVATE time_t boottime;
 
@@ -35,6 +36,24 @@ PUBLIC int do_time()
   mp->mp_reply.reply_utime = (uptime%HZ)*1000000/HZ;
   return(OK);
 }
+
+#if (MACHINE == SBC3)
+/*===========================================================================*
+ *				init_boottime				     *
+ *===========================================================================*/
+PUBLIC void init_boottime()
+{
+/* The SBC3's boot loader passes the time of day from the board's RTC, as
+ * seconds since 1970, in the boot parameter 'boottime'. (FS reads it too.)
+ */
+  char value[16];
+  clock_t uptime;
+
+  if (env_get_param("boottime", value, sizeof(value)) != OK) return;
+  if (getuptime(&uptime) != OK) uptime = 0;
+  boottime = atol(value) - (uptime/HZ);
+}
+#endif
 
 /*===========================================================================*
  *				do_stime				     *

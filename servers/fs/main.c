@@ -222,6 +222,13 @@ PRIVATE void fs_init()
   buf_pool();			/* initialize buffer pool */
   build_dmap();			/* build device table and map boot driver */
   load_ram();			/* init RAM disk, load if it is root */
+#if (MACHINE == SBC3)
+  { /* The SBC3's boot loader passes the time of day from the board's RTC. */
+	clock_t uptime;
+	if ((boottime = igetenv("boottime", 1)) != 0 && getuptime(&uptime) == OK)
+		boottime -= uptime / HZ;
+  }
+#endif
   load_super(root_dev);		/* load super block for root device */
   init_select();		/* init select() structures */
 
