@@ -405,3 +405,10 @@ In `/usr/bin` on the CF root, each built from its own directory in
 - On the screen (`TERM=vt100`), the VT100 termcap entry says it has
   scrolling regions, which the screen ignores, and arrow keys that send
   `ESC O A`, where the keyboard sends `ESC [ A`.
+- **Software floating point** (`lib/m68k/softfloat`): the cross compiler's
+  libgcc is built for a 68881, so its floating point functions (which
+  `-msoft-float` code calls for every `double` operation) return their
+  results in the FPU's registers, and the first one used traps (line 1111)
+  on the SBC3. libc now has gcc's own m68k soft-float routines (libgcc's
+  `lb1sf68.S` and `fpgnulib.c`, from gcc 13.3.0), which come before libgcc
+  on the link line. No program or the kernel has an FPU instruction left.

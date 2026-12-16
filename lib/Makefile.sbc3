@@ -26,7 +26,16 @@ LIBC_SRCS := $(filter-out regex/engine.c other/v8regerror.c posix/_sigsetjmp.c,$
 LIBC_OBJS = $(patsubst %.c,$(O)/%.o,$(LIBC_SRCS)) $(O)/m68k/int64.o $(O)/m68k/float.o \
 	    $(patsubst syscall/%.s,$(O)/syscall/%.o,$(wildcard syscall/*.s)) \
 	    $(O)/m68k/rts/_ipc.o $(O)/m68k/rts/__sigreturn.o \
-	    $(O)/m68k/rts/brksize.o $(O)/m68k/rts/setjmp.o
+	    $(O)/m68k/rts/brksize.o $(O)/m68k/rts/setjmp.o $(SOFTFLOAT_OBJS)
+
+# Software floating point: gcc's own m68k routines (libgcc's lb1sf68.S and
+# fpgnulib.c, from gcc 13.3), built for -msoft-float. The cross compiler's
+# libgcc is built for a 68881, and its versions return results in the FPU's
+# registers, which the SBC3 doesn't have. In libc, they come before libgcc.
+SOFTFLOAT_FUNCS = _double _float _floatex _eqdf2 _nedf2 _gtdf2 _gedf2 _ltdf2 \
+	    _ledf2 _eqsf2 _nesf2 _gtsf2 _gesf2 _ltsf2 _lesf2
+SOFTFLOAT_OBJS = $(patsubst %,$(O)/m68k/softfloat/lb1sf68%.o,$(SOFTFLOAT_FUNCS)) \
+	    $(O)/m68k/softfloat/fpgnulib.o $(O)/m68k/softfloat/xfgnulib.o
 
 LIBSYS_OBJS	= $(patsubst %.c,$(O)/%.o,$(wildcard syslib/*.c))
 LIBSYSUTIL_OBJS	= $(patsubst %.c,$(O)/%.o,$(wildcard sysutil/*.c))
@@ -57,6 +66,16 @@ $(O)/%.o: %.c
 $(O)/m68k/%.o: m68k/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(O)/m68k/softfloat/lb1sf68%.o: m68k/softfloat/lb1sf68.S
+	@mkdir -p $(dir $@)
+	$(CC) $(ASFLAGS) -DL$* -c -o $@ $<
+$(O)/m68k/softfloat/fpgnulib.o: m68k/softfloat/fpgnulib.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c -o $@ $<
+$(O)/m68k/softfloat/xfgnulib.o: m68k/softfloat/fpgnulib.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -DEXTFLOAT -c -o $@ $<
 
 $(O)/m68k/%.o: m68k/%.S
 	@mkdir -p $(dir $@)

@@ -1,0 +1,16 @@
+Software floating point for the SBC3's 68030 (which has no FPU): gcc's own
+routines for the m68k, copied from gcc 13.3.0 (libgcc/config/m68k):
+
+  lb1sf68.S   arithmetic and comparisons, single, double and extended
+              precision (assembled once for each of the L_ functions named
+              in lib/Makefile.sbc3, as libgcc's t-floatlib does)
+  fpgnulib.c  conversions (and, with EXTFLOAT, extended precision)
+
+lb1sf68.S is under the GNU GPL version 3 with the GCC Runtime Library
+Exception, which allows it to be linked into programs under any licence;
+fpgnulib.c is free to use as its notice says.
+
+They're needed because the cross compiler's libgcc (Debian/Ubuntu's
+m68k-linux-gnu) is built for a 68881: its versions of these functions
+return their results in the FPU's registers. They're in libc, which comes
+before libgcc on the link line, so they're used instead.
