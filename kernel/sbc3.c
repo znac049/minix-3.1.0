@@ -168,8 +168,13 @@ char *value;			/* boot parameter 'cache': NULL, 0, i or 1 */
   }
 
   if (on != 0) {
-	mmu_set_tt0(MMU_TT0_SDATA);
+	/* TT1 first: while TT0 still covers all supervisor accesses, the
+	 * kernel's code is covered by both. The other way round, the next
+	 * instruction fetch after TT0 changed would go through the MMU's
+	 * (empty) tables, and fault.
+	 */
 	mmu_set_tt1(MMU_TT1_SPROG);
+	mmu_set_tt0(MMU_TT0_SDATA);
   }
   /* What restart() writes to the CACR, on a switch of address space and on
    * any other return to user mode. (With the caches off, both are 0.)
