@@ -23,6 +23,8 @@
  *   cpuclock=<kHz>       (if the monitor can report it)
  * and if the image ends with a root file system image (mkimage's img:),
  *   rootdev=260  ramimagedev=260  ramsize=0   (/dev/boot: major 1, minor 4)
+ * and for FS, which maps the boot image's driver process to a controller,
+ *   label=none  controller=c0
  * Each name=value on the command line is added, or replaces the default of
  * the same name.
  */
@@ -402,6 +404,18 @@ int main(int argc, char *argv[]) {
             set_param("ramimagedev=260");
             set_param("ramsize=0");
         }
+    }
+
+    // FS maps the boot image's "driver" process onto a controller
+    {
+        int i, have_label = 0, have_ctrl = 0;
+
+        for (i = 0; i < num_params; i++) {
+            if (params[i].name_len == 5 && strncmp(params[i].name, "label", 5) == 0) have_label = 1;
+            if (params[i].name_len == 10 && strncmp(params[i].name, "controller", 10) == 0) have_ctrl = 1;
+        }
+        if (!have_label) set_param("label=none");
+        if (!have_ctrl) set_param("controller=c0");
     }
 
     printf("   load      text      data       bss     total  name\n");

@@ -34,6 +34,19 @@ message *m;					/* notification message */
   	return EDONTREPLY;
   }
 
+#if (MACHINE == SBC3)
+  /* Until it's first asked for them, the SBC3's kernel copies its messages
+   * to the console itself: skip what's in the buffer the first time.
+   */
+  { static int first = 1;
+    if (first) {
+	first = 0;
+	prev_next = kmess.km_next;
+	return EDONTREPLY;
+    }
+  }
+#endif
+
   /* Print only the new part. Determine how many new bytes there are with 
    * help of the current and previous 'next' index. Note that the kernel
    * buffer is circular. This works fine if less then KMESS_BUF_SIZE bytes

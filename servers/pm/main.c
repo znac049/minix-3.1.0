@@ -373,7 +373,10 @@ struct mem_map *map_ptr;			/* memory to remove */
  */
   struct memory *memp;
   for (memp = mem_chunks; memp < &mem_chunks[NR_MEMS]; memp++) {
-	if (memp->base == map_ptr[T].mem_phys) {
+	/* (Skip unused chunks: they have base 0, which is where the SBC3's
+	 * kernel memory map starts.)
+	 */
+	if (memp->size > 0 && memp->base == map_ptr[T].mem_phys) {
 		memp->base += map_ptr[T].mem_len + map_ptr[D].mem_len;
 		memp->size -= map_ptr[T].mem_len + map_ptr[D].mem_len;
 	}
