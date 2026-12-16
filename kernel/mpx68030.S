@@ -231,7 +231,11 @@ restart:
 	beq.s	2f			/* its tables are loaded already */
 	move.l	%a0,mmu_proc
 	pmove	P_CRP(%a0),%crp		/* (also flushes the ATC) */
-2:	lea	k_stktop,%sp
+	move.l	cacr_switch,%d0		/* and both caches (sbc3.c) */
+	bra.s	3f
+2:	move.l	cacr_return,%d0		/* the data cache */
+3:	movec	%d0,%cacr
+	lea	k_stktop,%sp
 	clr.w	-(%sp)			/* format 0, vector 0 */
 	move.l	P_PC(%a0),-(%sp)
 	move.w	P_PSW(%a0),-(%sp)
@@ -274,11 +278,14 @@ k_stack:
 k_stktop:
 
 	.globl	ex_fmtvec, ex_fault, ex_pc, ex_sr, ex_regs, mmu_proc, spurious_count
+	.globl	cacr_switch, cacr_return
 	.balign	4
 ex_fault:	.space	4		/* fault address from a bus error frame */
 ex_pc:		.space	4		/* PC, for faults in the kernel */
 ex_regs:	.space	64		/* d0-d7/a0-a7, for faults in the kernel */
 mmu_proc:	.space	4		/* process whose tables the MMU has */
+cacr_switch:	.space	4		/* CACR on a switch of address space */
+cacr_return:	.space	4		/* CACR on other returns to user mode */
 spurious_count:	.space	4
 ex_fmtvec:	.space	2		/* format/vector word of the last frame */
 ex_sr:		.space	2

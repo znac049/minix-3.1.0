@@ -177,6 +177,7 @@ _PROTOTYPE( void mmu_set_tt0, (unsigned long tt)			);
 _PROTOTYPE( void mmu_set_tt1, (unsigned long tt)			);
 _PROTOTYPE( void mmu_set_crp, (unsigned long *crp)			);
 _PROTOTYPE( void cache_set, (unsigned long cacr)			);
+_PROTOTYPE( void sbc3_cache_init, (char *value)			);
 _PROTOTYPE( void board_reset, (void)					);
 
 /* mpx68030.S */

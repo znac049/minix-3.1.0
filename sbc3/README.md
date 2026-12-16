@@ -260,7 +260,27 @@ at `$AE0000` (/CS0): socket 0 the master, socket 1 the slave.
   `update` to sync every 30 s; with `down`, from halt, syncs), `ttytab`,
   `passwd` (root has no password), `group`, `profile`.
 
-## Next stages
+## Stage 5: caches
 
-5. Caches on (the 68030's instruction and data caches; the MMU's
-   cache-inhibit bit for the I/O space).
+The 68030's instruction and data caches are on (`kernel/sbc3.c`,
+`restart` in `kernel/mpx68030.S`). Both caches work on logical addresses
+and function codes, and are write-through:
+
+- **Kernel**: TT0 now catches supervisor data accesses (FC 5) only, cache
+  inhibited, so device registers, the vector table and the kernel's view of
+  user memory (by physical address) are never cached. TT1 catches
+  supervisor instruction fetches (FC 6), which are cached: the kernel's
+  code never changes. The board has no /CIIN, so this is how the I/O space
+  stays uncached.
+- **User processes**: all their pages are cacheable. Every user process
+  uses the same logical addresses, so `restart` clears the instruction
+  cache when it loads another process's page tables (or new ones, after
+  exec), and the data cache on every return to user mode, since the kernel
+  may have written to the process's memory (messages, exec, signal frames).
+- No burst fills (the glue logic doesn't answer /CBREQ).
+
+The boot parameter `cache` chooses: `cache=0` off (as before), `cache=i`
+the instruction cache only, anything else (or nothing) both. The kernel's
+banner says which: `Mega-Micros SBC3, 68030, caches on`. For example,
+`minixboot /cf0a/boot/minixcf.img rootdev=c0d0p1 cache=0`.
+

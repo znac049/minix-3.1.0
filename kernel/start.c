@@ -68,6 +68,9 @@ U16_t parmoff, parmsize;	/* boot parameters offset and length */
    * Decide if mode is protected for older machines. 
    */
   machine.processor=atoi(get_value(params, "processor")); 
+#if (MACHINE == SBC3)
+  sbc3_cache_init(get_value(params, "cache"));
+#endif
 #if _WORD_SIZE == 2
   machine.protected = machine.processor >= 286;		
 #endif

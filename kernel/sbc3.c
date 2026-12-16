@@ -30,6 +30,7 @@
  */
 
 #include "kernel.h"
+#include <string.h>
 #include "proc.h"
 #include <minix/com.h>
 #include <unistd.h>
@@ -45,6 +46,28 @@
  */
 #define MMU_TC		0x80C0C800UL	/* E, PS=4K, IS=0, TIA=12, TIB=8 */
 #define MMU_TT0_SUPER	0x00FF8143UL	/* all addresses, FC 4-7, R and W */
+
+/* With the caches on, supervisor accesses are split between TT0 and TT1 by
+ * function code: the kernel's instruction fetches (FC 6) may be cached, as
+ * its code never changes; its data accesses (FC 5) may not. That keeps the
+ * device registers (and the kernel's view of user memory, which it reads
+ * and writes by physical address) out of the data cache.
+ */
+#define MMU_TT0_SDATA	0x00FF8550UL	/* all addresses, FC 5, R and W, CI */
+#define MMU_TT1_SPROG	0x00FF8160UL	/* all addresses, FC 6, R and W */
+
+/* Cache control register. Both caches are write-through and work on
+ * logical addresses (and function codes), so every user process's lines
+ * look alike: restart() clears the instruction cache when it loads another
+ * process's page tables (or new ones: exec), and the data cache whenever
+ * it returns to user mode, as the kernel may have written to the process's
+ * memory behind it. Burst fills aren't used: the board doesn't answer them.
+ */
+#define CACR_EI		0x0001		/* enable instruction cache */
+#define CACR_CI		0x0008		/* clear instruction cache */
+#define CACR_ED		0x0100		/* enable data cache */
+#define CACR_CD		0x0800		/* clear data cache */
+#define CACR_WA		0x2000		/* write allocate */
 
 #define MMU_DT_INVALID	0
 #define MMU_DT_PAGE	1
@@ -72,6 +95,8 @@ PRIVATE void (*vectors[256])(void) __attribute__((aligned(4)));
 extern u16_t ex_fmtvec, ex_sr;
 extern unsigned long ex_fault, ex_pc, ex_regs[16];
 extern struct proc *mmu_proc;
+extern unsigned long cacr_switch, cacr_return;
+PUBLIC char *sbc3_cache_mode = "off";
 
 /* Compile-time checks of the offsets mpx68030.S uses (sbc3hw.h), and of
  * the agreement with minixboot (sbc3boot.h). A failed check makes an
@@ -107,10 +132,8 @@ PUBLIC void prot_init()
   vectors[IPC_VECTOR] = ipc_entry;
   set_vbr(vectors);
 
-  /* Caches stay off for now: the instruction cache works on virtual
-   * addresses, and every user process uses the same ones.
-   */
-  cache_set(0x0808);			/* clear both caches, leave them off */
+  /* The caches stay off until cstart() has read the 'cache' parameter. */
+  cache_set(CACR_CI | CACR_CD);
 
   /* An empty address space until the first user process runs */
   mmu_empty_crp[0] = MMU_DT_SHORT;	/* limit 0: only entry 0, invalid */
@@ -120,6 +143,40 @@ PUBLIC void prot_init()
   mmu_set_tt1(0);
   mmu_set_tc(MMU_TC);
   mmu_proc = NIL_PROC;
+}
+
+/*===========================================================================*
+ *				sbc3_cache_init				     *
+ *===========================================================================*/
+PUBLIC void sbc3_cache_init(value)
+char *value;			/* boot parameter 'cache': NULL, 0, i or 1 */
+{
+/* Turn the caches on: both by default, cache=i for the instruction cache
+ * only, cache=0 for neither (as before stage 5).
+ */
+  unsigned long on;
+
+  if (value != NIL_PTR && strcmp(value, "0") == 0) {
+	on = 0;
+	sbc3_cache_mode = "off";
+  } else if (value != NIL_PTR && strcmp(value, "i") == 0) {
+	on = CACR_EI;
+	sbc3_cache_mode = "instruction cache on";
+  } else {
+	on = CACR_EI | CACR_ED | CACR_WA;
+	sbc3_cache_mode = "caches on";
+  }
+
+  if (on != 0) {
+	mmu_set_tt0(MMU_TT0_SDATA);
+	mmu_set_tt1(MMU_TT1_SPROG);
+  }
+  /* What restart() writes to the CACR, on a switch of address space and on
+   * any other return to user mode. (With the caches off, both are 0.)
+   */
+  cacr_switch = on == 0 ? 0 : on | CACR_CI | CACR_CD;
+  cacr_return = on == 0 ? 0 : on | CACR_CD;
+  cache_set(on | CACR_CI | CACR_CD);
 }
 
 /*===========================================================================*

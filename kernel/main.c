@@ -187,7 +187,9 @@ PRIVATE void announce(void)
   "Copyright 2006, Vrije Universiteit, Amsterdam, The Netherlands\n",
       OS_RELEASE, OS_VERSION);
 #if (MACHINE == SBC3)
-  kprintf("Mega-Micros SBC3, 68030\n\n");
+  { extern char *sbc3_cache_mode;
+    kprintf("Mega-Micros SBC3, 68030, %s\n\n", sbc3_cache_mode);
+  }
 #endif
 #if (CHIP == INTEL)
   /* Real mode, or 16/32-bit protected mode? */

@@ -33,6 +33,14 @@ register message *m_ptr;	/* pointer to request message */
 	(LDT_SIZE - EXTRA_LDT_INDEX) * sizeof(rp->p_ldt[0]));
 #endif
   rp->p_reg.pc = (reg_t) m_ptr->PR_IP_PTR;	/* set pc */
+#if (MACHINE == SBC3)
+  { /* Its new program's code is in memory now, at the same logical addresses
+     * as the old one's: have restart() clear the instruction cache.
+     */
+	extern struct proc *mmu_proc;
+	if (mmu_proc == rp) mmu_proc = NIL_PROC;
+  }
+#endif
   rp->p_rts_flags &= ~RECEIVING;	/* PM does not reply to EXEC call */
   if (rp->p_rts_flags == 0) lock_enqueue(rp);
 
