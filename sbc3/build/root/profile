@@ -1,0 +1,4 @@
+# /etc/profile - read by login shells
+PATH=/bin:/usr/bin:/usr/local/bin
+TZ=GMT0
+export PATH TZ

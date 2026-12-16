@@ -34,36 +34,8 @@ b /dev/c0d1p3 600 3 9
 
 f /etc/rc 644 root/rc
 f /etc/ttytab 644 root/ttytab
+f /etc/passwd 644 root/passwd
+f /etc/group 644 root/group
+f /etc/profile 644 root/profile
 
-f /bin/sh 755 obj/sh.aout
-f /bin/halt 755 obj/halt.aout
-l /bin/reboot /bin/halt
-f /bin/cat 755 obj/cat.aout
-f /bin/chmod 755 obj/chmod.aout
-f /bin/cp 755 obj/cp.aout
-l /bin/ln /bin/cp
-l /bin/mv /bin/cp
-l /bin/rm /bin/cp
-f /bin/date 755 obj/date.aout
-f /bin/env 755 obj/env.aout
-f /bin/head 755 obj/head.aout
-f /bin/kill 755 obj/kill.aout
-f /bin/ls 755 obj/ls.aout
-f /bin/mkdir 755 obj/mkdir.aout
-f /bin/mknod 755 obj/mknod.aout
-f /bin/mount 755 obj/mount.aout
-f /bin/od 755 obj/od.aout
-f /bin/printenv 755 obj/printenv.aout
-f /bin/printf 755 obj/printf.aout
-f /bin/pwd 755 obj/pwd.aout
-f /bin/rmdir 755 obj/rmdir.aout
-f /bin/sed 755 obj/sed.aout
-f /bin/sleep 755 obj/sleep.aout
-f /bin/sort 755 obj/sort.aout
-f /bin/stty 755 obj/stty.aout
-f /bin/sync 755 obj/sync.aout
-f /bin/tail 755 obj/tail.aout
-f /bin/touch 755 obj/touch.aout
-f /bin/umount 755 obj/umount.aout
-f /bin/uname 755 obj/uname.aout
-f /bin/wc 755 obj/wc.aout
+# /bin's commands are added by the Makefile

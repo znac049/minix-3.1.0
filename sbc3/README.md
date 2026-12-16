@@ -4,7 +4,7 @@ Work in progress: a port of Minix 3.1.0 to the SBC3. This directory holds
 everything SBC3-specific; the rest of the tree is Minix 3.1.0 as imported
 (first commit), to be changed as the port goes on.
 
-## Stage 1: booting (this stage)
+## Stage 1: booting
 
 | Directory | What it is |
 |---|---|
@@ -191,7 +191,76 @@ console. `halt` stops it.
 - **Programs** are linked at virtual 0 with `sbc3/build/prog.ld`, and given
   64 KB (servers) or 128 KB (commands) of stack and heap.
 
+## Stage 4: the CF card, ash and more commands
+
+### Boot images and root file systems
+
+`make -C sbc3/build` makes two boot images and a root file system. The boot
+images are files: copy them to the monitor's FAT partition (`/cf0a/boot`)
+and start one with `minixboot`. They have the same kernel, servers and
+drivers, and differ only in where the root file system comes from.
+
+| File | What it is | How to use it |
+|---|---|---|
+| `minix.img` | boot image with a 1.5 MB root file system that runs from RAM (`/dev/boot`): changes are lost at halt. Handy for testing, or for repairing the CF root | `minixboot /cf0a/boot/minix.img` |
+| `minixcf.img` | the same boot image without a root file system | `minixboot /cf0a/boot/minixcf.img rootdev=c0d0p1` |
+| `cfroot.img` | a 64 MB root file system (4 KB blocks, 8192 inodes): `/bin` as in the RAM root, plus `/usr/bin`, `/home`, `/usr/src` | write it to a partition of type 81 with `dd` (below) |
+
+To make a CF root, on a Linux PC with the card in a reader (here `/dev/sdb`):
+
+```
+fdisk /dev/sdb          # n: a new primary partition, +64M; t: type 81; w
+dd if=sbc3/build/cfroot.img of=/dev/sdb2 bs=1M
+sync
+```
+
+`rootdev` takes a device number, or a name as Minix's boot monitor allows:
+`c0d0` (the card in socket 0), `c0d0p0`-`c0d0p3` (its partitions),
+`c0d0p0s0` (subpartitions of a Minix partition), `c0d1...` (socket 1),
+`ram` or `boot`. Minix numbers partitions in the order they start on the
+card, from 0: usually the table's order, so Linux's `sdb2` is `c0d0p1`.
+
+### The CF driver (`drivers/sbc3_cf/sbc3_cf.c`)
+
+The boot image's `driver` process (FS maps it to controller `c0`, as
+`label=cf controller=c0`, which minixboot passes). The cards are an IDE bus
+at `$AE0000` (/CS0): socket 0 the master, socket 1 the slave.
+
+- /CS1 isn't connected on this board revision: no alternate status or
+  device control register, so no software reset and no nIEN. The driver
+  polls the status register (which also clears the card's interrupt
+  request) with a 5 s timeout, and doesn't use interrupts.
+- Sectors move 16 bits at a time with `sys_insw`/`sys_outsw`, straight to
+  and from the caller's buffer: the board's wiring puts the bytes in memory
+  in the card's order. Up to 16 sectors per command, LBA28.
+- A card plugged in while the board runs comes up as the slave, whichever
+  socket it's in, until the board is reset. A drive whose own position on
+  the bus is empty uses the other one, if the other drive doesn't have it,
+  as the monitor does.
+- On first open it prints the card's model and size, and its partitions.
+- Partition tables are the PC's (MBR, little-endian, as Linux's `fdisk`
+  writes them): `drivers/libdriver/drvlib.c` byte-swaps the entries on the
+  68030. GPT isn't supported.
+
+### Other changes
+
+- **Time of day**: minixboot passes `boottime=` (seconds since 1970) from
+  the monitor's RTC (`BIOS_TIME`), and PM and FS start their clocks from it.
+  If the monitor reports 0 it's left out, and Minix starts at 1970.
+- **Shell**: ash (`commands/ash`), with line editing and history
+  (`lib/editline`), is `/bin/sh`. Its generated sources are made in
+  `sbc3/build/obj/ash-src` by its scripts and host-built tools;
+  `mksignames` is compiled against Minix's signal numbers.
+- **Commands**: `/bin` has about 35 (both roots), `/usr/bin` about 70 more
+  from `commands/simple` (CF root). `grep`, `cgrep` and `calendar` needed
+  `const` in `regerror()` for gcc. Not yet: `mkfs` (it needs the PC's
+  partition headers; use `mkfs68` on the host), networking, and `tty` (its
+  name clashes with the driver in `sbc3/build/obj`).
+- **/etc**: `rc` (writes `/etc/mtab`, says where the root is, starts
+  `update` to sync every 30 s; with `down`, from halt, syncs), `ttytab`,
+  `passwd` (root has no password), `group`, `profile`.
+
 ## Next stages
 
-4. `at_wini` for the CF interface (IC15 gives /CS1 and INTRQ) and a root on
-   the card; ash; more commands; a DS1307 driver for `readclock`. Caches on.
+5. Caches on (the 68030's instruction and data caches; the MMU's
+   cache-inhibit bit for the I/O space).
