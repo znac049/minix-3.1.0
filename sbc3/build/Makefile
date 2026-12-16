@@ -66,8 +66,8 @@ init_SRCS = $(TOP)/servers/init/init.c
 # ---- commands ----
 # /bin, on both root file systems: the shell (ash) and the basics
 BIN_SIMPLE = cat chmod cp date df env fsck getty grep head intr kill login ls \
-	  mkdir mkfs mknod mount od printenv printf printroot pwd readall rmdir \
-	  sed sleep sort stty sync tail touch umount uname update wc
+	  mkdir mkfs mknod mount od passwd printenv printf printroot pwd readall \
+	  rmdir sed sleep sort stty su sync tail touch umount uname update wc
 BIN_IBM	= part partition repartition	# from commands/ibm: partition tables
 BIN	= sh halt $(BIN_SIMPLE) $(BIN_IBM)
 BIN_LINKS = reboot:halt ln:cp mv:cp rm:cp
