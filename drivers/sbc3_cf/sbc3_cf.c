@@ -12,6 +12,12 @@
  * puts its bytes in memory in the order they're stored on the card, so
  * sectors go straight to and from the caller's buffer.
  *
+ * A card plugged in while the board is running comes up as the slave,
+ * whichever socket it's in (it powers up before its CSEL pin connects, and
+ * stays that way until the board is reset: there's no software reset to
+ * fix it). So a drive whose own position on the bus is empty looks at the
+ * other one, as the board's monitor does, unless the other drive has it.
+ *
  * Minor devices follow the AT driver: c0d0 is the whole of the card in
  * socket 0, c0d0p0-3 its partitions and c0d0p0s0-3 the subpartitions of a
  * Minix (type 0x81) partition; c0d1... are the card in socket 1. Partition
@@ -53,6 +59,7 @@
 /* LDH: LBA mode, and which device on the bus. */
 #define LDH_LBA		0xE0
 #define LDH_DEV(d)	((d) ? 0x10 : 0x00)
+#define LDH_SEL		(LDH_LBA | LDH_DEV(w_cf->busdev))	/* this drive */
 
 /* Commands. */
 #define CMD_READ	0x20	/* read sectors */
@@ -83,6 +90,7 @@ PRIVATE struct cf {
   int state;			/* see below */
   int open_ct;			/* in-use count */
   int shown;			/* its partitions have been reported */
+  int busdev;			/* position on the bus: 0 master, 1 slave */
   unsigned long sectors;	/* size of the card */
   unsigned heads, secspt;	/* its nominal geometry, for DIOCGETP */
   char model[41];		/* what it says it is */
@@ -108,6 +116,7 @@ FORWARD _PROTOTYPE( int cf_transfer, (int proc_nr, int opcode,
 FORWARD _PROTOTYPE( void cf_geometry, (struct partition *entry) );
 FORWARD _PROTOTYPE( int cf_identify, (void) );
 FORWARD _PROTOTYPE( void cf_show_parts, (void) );
+FORWARD _PROTOTYPE( int cf_probe, (int busdev) );
 FORWARD _PROTOTYPE( int cf_wait, (unsigned mask, unsigned value,
 							unsigned *status) );
 FORWARD _PROTOTYPE( int cf_command, (unsigned long sector, unsigned count,
@@ -272,16 +281,24 @@ PRIVATE int cf_identify()
  */
   u16_t id[256];
   unsigned status;
-  int i;
+  int i, other = 1 - cf_drive;
 
-  /* With no card, nothing drives the bus and the status register gives
-   * back whatever was last on it, so put zero there first (in the feature
-   * register, which nothing reads back): no card then reads 0x00 or 0xFF.
+  /* The drive's own position on the bus, or else the other one, if the
+   * other drive isn't using it (see above).
    */
-  cf_outb(REG_LDH, LDH_LBA | LDH_DEV(cf_drive));
-  cf_outb(REG_FEATURE, 0);
-  status = cf_inb(REG_STATUS);
-  if (status == 0x00 || status == 0xFF) return(ENXIO);
+  if (!(cf[other].state == ST_PRESENT && cf[other].busdev == cf_drive)
+						&& cf_probe(cf_drive)) {
+	w_cf->busdev = cf_drive;
+  } else
+  if (!(cf[other].state == ST_PRESENT && cf[other].busdev == other)
+						&& cf_probe(other)) {
+	w_cf->busdev = other;
+	printf("%s: card is on the bus as the %s (plugged in while running?)\n",
+		cf_name(), other ? "slave" : "master");
+  } else {
+	printf("%s: no card\n", cf_name());
+	return(ENXIO);
+  }
 
   /* Wait for it to be ready, then ask for 16-bit transfers: the board's
    * monitor will have done this, but a card plugged in since hasn't.
@@ -325,6 +342,25 @@ PRIVATE int cf_identify()
   printf("%s: %s, %lu sectors (%lu MB)\n", cf_name(), w_cf->model,
 	w_cf->sectors, w_cf->sectors / 2048);
   return(OK);
+}
+
+/*===========================================================================*
+ *				cf_probe				     *
+ *===========================================================================*/
+PRIVATE int cf_probe(busdev)
+int busdev;
+{
+/* Is there a card at a position on the bus? With no card, nothing drives
+ * the bus and the status register gives back whatever was last on it, so
+ * put zero there first (in the feature register, which nothing reads
+ * back): no card then reads 0x00 or 0xFF.
+ */
+  unsigned status;
+
+  cf_outb(REG_LDH, LDH_LBA | LDH_DEV(busdev));
+  cf_outb(REG_FEATURE, 0);
+  status = cf_inb(REG_STATUS);
+  return(status != 0x00 && status != 0xFF);
 }
 
 /*===========================================================================*
@@ -432,7 +468,7 @@ int cmd;
 
   if (sector >= w_cf->sectors || count > w_cf->sectors - sector) return(EIO);
 
-  cf_outb(REG_LDH, LDH_LBA | LDH_DEV(cf_drive) | ((sector >> 24) & 0x0F));
+  cf_outb(REG_LDH, LDH_SEL | ((sector >> 24) & 0x0F));
   if ((r = cf_wait(ST_BSY | ST_RDY, ST_RDY, &status)) != OK) return(r);
 
   cf_outb(REG_COUNT, count & 0xFF);		/* 0 means 256 */
