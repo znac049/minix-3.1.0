@@ -65,7 +65,7 @@ re_comp(s) char *s; {
 
 # if V8_REGEX
 VOID
-regerror(str) char *str; {
+regerror(str) const char *str; {
 	rc_error = str;
 }
 # endif V8_REGEX

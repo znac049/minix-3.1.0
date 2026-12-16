@@ -1,3 +1,5 @@
+/* SBC3 (gcc): the definitions marked with a comment saying static were
+ * static, but declared earlier without it, which gcc doesn't allow. */
 /*
  * a small awk clone
  *
@@ -42,16 +44,16 @@ FILE *getfp();	/* r.c */
 
 CELL truecell = { NUM, NULL, 1.0 };
 CELL falsecell = { NUM, NULL, 0.0 };
-static CELL breakcell = { BRK, NULL, 0.0 };
-static CELL contcell = { CNT, NULL, 0.0 };
-static CELL nextcell = { NXT, NULL, 0.0 };
-static CELL retcell = { RTN, NULL, 0.0 };
+/*static*/ CELL breakcell = { BRK, NULL, 0.0 };
+/*static*/ CELL contcell = { CNT, NULL, 0.0 };
+/*static*/ CELL nextcell = { NXT, NULL, 0.0 };
+/*static*/ CELL retcell = { RTN, NULL, 0.0 };
 
-static CELL *retval;	/* function return value */
+/*static*/ CELL *retval;	/* function return value */
 
 int pateval;	/* used in P1STAT & P2STAT */
-static char *r_str;	/* STR in 'str ~ STR */
-static regexp *r_pat;	/* compiled pattern for STR */
+/*static*/ char *r_str;	/* STR in 'str ~ STR */
+/*static*/ regexp *r_pat;	/* compiled pattern for STR */
 
 CELL *(*proctab[])() = {
   Arg, Arith, Array, Assign, Call, Cat, Cond, Delete, Do, Element,
@@ -179,7 +181,7 @@ execute(p) NODE *p;
   return r;
 }
 
-static CELL *
+/*static*/ CELL *
 Arith(p) NODE *p;
 {
   int op;
@@ -230,7 +232,7 @@ Arith(p) NODE *p;
   return r;
 }
 
-static CELL *
+/*static*/ CELL *
 Assign(p) NODE *p;
 {
   CELL *u, *v, *execute();
@@ -284,7 +286,7 @@ rtn:
   return u;
 }
 
-static CELL *
+/*static*/ CELL *
 Cat(p) NODE *p;
 {
   CELL *u;
@@ -304,7 +306,7 @@ Cat(p) NODE *p;
  return mktmp(STR, str, 0.0);
 }
 
-static CELL *
+/*static*/ CELL *
 Print(p) NODE *p;
 {
   register int i, redir, typ;
@@ -345,7 +347,7 @@ Print(p) NODE *p;
   return &truecell;
 }
 
-static CELL *
+/*static*/ CELL *
 Mathfun(p) NODE *p;
 {
   CELL *u, *v;
@@ -391,7 +393,7 @@ Mathfun(p) NODE *p;
   return mktmp(NUM, NULL, x);
 }
 
-static CELL *
+/*static*/ CELL *
 Strfun(p) NODE *p;
 {
   CELL *u, *v, *r;
@@ -483,7 +485,7 @@ Strfun(p) NODE *p;
   return r;
 }
 
-static regexp *
+/*static*/ regexp *
 getpat(r) CELL *r;
 {
   regexp *pat, *mkpat();
@@ -502,7 +504,7 @@ getpat(r) CELL *r;
   return pat;
 }
 
-static CELL *
+/*static*/ CELL *
 Subst(p) NODE *p;
 {
   CELL *u, *v, *w;
@@ -548,7 +550,7 @@ Subst(p) NODE *p;
   return mktmp(NUM, NULL, (double) i);
 }
 
-static CELL *
+/*static*/ CELL *
 Cond(p) NODE *p;
 {
   CELL *u, *v;
@@ -641,7 +643,7 @@ printf("Cond(%d)(%d)(%g)(%g)(%d)\n", u->c_type, v->c_type, x, y, i);
   return mktmp(NUM, NULL, (double) i);
 }
 
-static CELL *
+/*static*/ CELL *
 If(p) NODE *p;
 {
   CELL *u;
@@ -665,7 +667,7 @@ If(p) NODE *p;
   return u;
 }
 
-static CELL *
+/*static*/ CELL *
 While(p) NODE *p;
 {
   CELL *u;
@@ -691,7 +693,7 @@ rtn:
   return &truecell;
 }
 
-static CELL *
+/*static*/ CELL *
 Do(p) NODE *p;
 {
   CELL *u;
@@ -716,7 +718,7 @@ rtn:
   return &truecell;
 }
 
-static CELL *
+/*static*/ CELL *
 For(p) NODE *p;
 {
   CELL *u;
@@ -751,7 +753,7 @@ rtn:
   return &truecell;
 }
 
-static CELL *
+/*static*/ CELL *
 Jump(p) NODE *p;
 {
   CELL *u;
@@ -778,7 +780,7 @@ Jump(p) NODE *p;
   return u;
 }
 
-static
+/*static*/
 Return(p) NODE *p;
 {
   CELL *u;
@@ -824,9 +826,9 @@ printf("Ret(%s)(%d)\n", str, isnum(str));
 
 #define MAXFRAME	100
 CELL **frame[MAXFRAME];
-static int framep;
+/*static*/ int framep;
 
-static CELL *
+/*static*/ CELL *
 Arg(p) NODE *p;
 {
   CELL *u;
@@ -845,7 +847,7 @@ printf("Arg(%d)\n", i);
   return frame[framep - 1][i];
 }
 
-static CELL *
+/*static*/ CELL *
 Call(p) NODE *p;
 {
   CELL *u, *v, *r, **arg;

@@ -1,3 +1,5 @@
+/* SBC3 (gcc): the definitions marked with a comment saying static were
+ * static, but declared earlier without it, which gcc doesn't allow. */
 /*
  * a small awk clone
  *
@@ -112,7 +114,7 @@ next:
   return sym = c;
 }
 
-static
+/*static*/
 follow(c1, r1, r2)
 {
   register int c;
@@ -125,7 +127,7 @@ follow(c1, r1, r2)
   }
 }
 
-static
+/*static*/
 follow2(c1, c2, r1, r2, r3)
 {
   register int c;
@@ -140,7 +142,7 @@ follow2(c1, c2, r1, r2, r3)
   }
 }
 
-static
+/*static*/
 iskeywd(s) char *s;
 {
   static struct { char *kw; int token; } tab[] = {
@@ -175,7 +177,7 @@ iskeywd(s) char *s;
   return tab[i].token;
 }
 
-static
+/*static*/
 isbuiltin(s, p) char *s; int *p;
 {
   static struct { char *kw; int type; int token; } tab[] = {
@@ -208,7 +210,7 @@ isbuiltin(s, p) char *s; int *p;
   return tab[i].type;
 }
 
-static
+/*static*/
 scannum(s) char *s;
 {
   register int c;
@@ -240,7 +242,7 @@ scannum(s) char *s;
   return NUMBER;
 }
 
-static
+/*static*/
 scanstr(s) char *s;
 {
   register int c, i, j;
@@ -272,7 +274,7 @@ scanstr(s) char *s;
   return STRING;
 }
 
-static
+/*static*/
 scanreg()
 {
   register int c;
@@ -291,7 +293,7 @@ scanreg()
   return REGEXP;
 }
 
-static int c0;
+/*static*/ int c0;
 
 Ungetc(c)
 {

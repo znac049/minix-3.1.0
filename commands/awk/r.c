@@ -1,3 +1,5 @@
+/* SBC3 (gcc): the definitions marked with a comment saying static were
+ * static, but declared earlier without it, which gcc doesn't allow. */
 /*
  * a small awk clone
  *
@@ -78,7 +80,7 @@ Getline(p) NODE *p;
   return mktmp(NUM, NULL, (double) i);
 }
 
-static
+/*static*/
 get1rec(buf, fp) char *buf; FILE *fp;
 {
   register int c;
@@ -217,7 +219,7 @@ mkfld(rec, sep, fld) char *rec, *sep; CELL *fld[];
   return i;
 }
 
-static
+/*static*/
 r_mkfld(rec, sep, fld) char *rec, *sep; CELL *fld[];
 {
   char *s, *t;
@@ -533,7 +535,7 @@ Close(s) char *s;
   return mktmp(NUM, NULL, (double) i);
 }
 
-static
+/*static*/
 close1(i)
 {
   int fd, result, savefd;
@@ -594,7 +596,7 @@ epopen(file, mod) char *file, *mod;
 }
 #endif
 
-static char *
+/*static*/ char *
 awktmp(i)
 {
   static char str[16];

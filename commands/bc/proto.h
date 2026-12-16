@@ -161,5 +161,9 @@ _PROTOTYPE(int yyparse, (void));
 _PROTOTYPE(int yylex, (void)); 
 
 /* Other things... */
+#ifdef _MINIX
+_PROTOTYPE(int getopt, (int, char **, char * ));	/* as <unistd.h> */
+#else
 _PROTOTYPE(int getopt, (int, char * const [], const char * ));
+#endif
 

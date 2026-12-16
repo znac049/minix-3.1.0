@@ -23,7 +23,7 @@ LIBC_DIRS = ansi posix other stdio math regex
 LIBC_SRCS = $(foreach d,$(LIBC_DIRS),$(wildcard $(d)/*.c))
 LIBC_SRCS := $(filter-out regex/engine.c other/v8regerror.c posix/_sigsetjmp.c,$(LIBC_SRCS)) \
 	     fphook/fltpr.c fphook/strtod.c
-LIBC_OBJS = $(patsubst %.c,$(O)/%.o,$(LIBC_SRCS)) $(O)/m68k/int64.o \
+LIBC_OBJS = $(patsubst %.c,$(O)/%.o,$(LIBC_SRCS)) $(O)/m68k/int64.o $(O)/m68k/float.o \
 	    $(patsubst syscall/%.s,$(O)/syscall/%.o,$(wildcard syscall/*.s)) \
 	    $(O)/m68k/rts/_ipc.o $(O)/m68k/rts/__sigreturn.o \
 	    $(O)/m68k/rts/brksize.o $(O)/m68k/rts/setjmp.o

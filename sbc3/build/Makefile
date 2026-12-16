@@ -14,7 +14,6 @@
 # the second partition of the card in socket 0,
 # "minixboot /cf0a/boot/minixcf.img rootdev=c0d0p1".
 
-# (tty, the command, would clash with the tty driver's files in obj/)
 .DEFAULT_GOAL := all
 
 CROSS	?= m68k-linux-gnu-
@@ -27,7 +26,9 @@ KERNEL	= $(TOP)/kernel/obj68030/kernel
 
 DEFS	= -D_MINIX_MACHINE=_MACHINE_SBC3 -D_EM_WSIZE=4 -D_EM_PSIZE=4 -D_EM_LSIZE=4 \
 	  -D_MINIX -D_POSIX_SOURCE -D__minix=1
-CFLAGS	= -m68030 -msoft-float -ffreestanding -fno-builtin -fno-strict-aliasing \
+# -fcommon: tentative definitions in several files are one variable, as with
+# the compilers Minix's programs were written for
+CFLAGS	= -m68030 -msoft-float -ffreestanding -fno-builtin -fno-strict-aliasing -fcommon \
 	  -std=gnu89 -O2 -w -MMD -MP -nostdinc -I$(TOP)/include $(DEFS)
 LDFLAGS	= -nostdlib -z noexecstack --no-warn-rwx-segments -T prog.ld
 LIBGCC	= $(shell $(CC) -m68030 -msoft-float -print-libgcc-file-name)
@@ -83,12 +84,82 @@ USR_SIMPLE = banner basename cal calendar cdiff cgrep chmem chown chroot ci \
 	  uniq unexpand uud uue which who whoami write xargs yes
 USR_LINKS = uncompress:compress zcat:compress
 
-COMMANDS = $(BIN) $(LIB_SIMPLE) $(USR_SIMPLE)
+# Bigger programs in /usr/bin, each from its own directory in commands/
+USR_BIG	= elvis mined make awk yap m4 bc patch rz sz cron crontab ps bzip2 \
+	  gzip tty_cmd
+USR_BIG_LINKS = vi:elvis ex:elvis view:elvis more:yap bunzip2:bzip2 \
+	  bzcat:bzip2 gunzip:gzip
+# Their names in /usr/bin, where it isn't the program's (the tty command's
+# files would clash with the tty driver's in obj/)
+tty_cmd_NAME = tty
+
+COMMANDS = $(BIN) $(LIB_SIMPLE) $(USR_SIMPLE) $(USR_BIG)
 
 halt_SRCS = $(TOP)/commands/reboot/halt.c $(TOP)/commands/reboot/log.c
 $(foreach c,$(BIN_SIMPLE) $(LIB_SIMPLE) $(USR_SIMPLE),$(eval $(c)_SRCS = $(TOP)/commands/simple/$(c).c))
 $(foreach c,$(BIN_IBM),$(eval $(c)_SRCS = $(TOP)/commands/ibm/$(c).c))
 df_CFLAGS = -I$(TOP)
+
+# The bigger commands: their sources, options (as their own Makefiles have
+# them) and stack and heap
+C	= $(TOP)/commands
+elvis_SRCS = $(addprefix $(C)/elvis/,blk.c cmd1.c cmd2.c ctype.c curses.c cut.c \
+	  ex.c input.c main.c misc.c modify.c move1.c move2.c move3.c move4.c \
+	  move5.c opts.c recycle.c redraw.c regexp.c regsub.c system.c tio.c \
+	  tmp.c unix.c vars.c vcmd.c vi.c)
+elvis_CFLAGS = -DCRUNCH -DNO_MKEXRC -DNO_CURSORSHAPE -DNO_CHARATTR \
+	  -DNO_SHOWMODE -DNO_MODELINE -DNO_OPTCOLS -DNO_DIGRAPH -DNO_EXTENSIONS \
+	  -DNO_ERRLIST -DNO_FKEY -DNO_VISIBLE -DNO_COLOR -DNO_POPUP
+elvis_STACK = 262144
+mined_SRCS = $(addprefix $(C)/mined/,mined1.c mined2.c)
+mined_STACK = 131072
+make_SRCS = $(addprefix $(C)/make/,check.c input.c macro.c main.c make.c \
+	  reader.c rules.c archive.c)
+make_CFLAGS = -Dunix
+make_STACK = 524288
+awk_SRCS = $(addprefix $(C)/awk/,m.c e.c n.c l.c r.c v.c y.c regexp.c k.c)
+awk_STACK = 262144
+yap_SRCS = $(addprefix $(C)/yap/,assert.c commands.c display.c getcomm.c \
+	  getline.c help.c keys.c machine.c main.c options.c output.c \
+	  pattern.c process.c prompt.c term.c)
+yap_STACK = 262144
+m4_SRCS = $(addprefix $(C)/m4/,main.c eval.c serv.c look.c misc.c expr.c)
+m4_CFLAGS = -DEXTENDED
+bc_SRCS = $(addprefix $(O)/bc-src/,bc.c scan.c util.c main.c number.c \
+	  storage.c load.c execute.c global.c)
+patch_SRCS = $(addprefix $(C)/patch/,patch.c pch.c inp.c util.c version.c)
+patch_CFLAGS = -DVOIDSIG -DSMALL
+patch_STACK = 1048576
+rz_SRCS = $(C)/zmodem/rz.c
+rz_CFLAGS = -DPOSIX
+sz_SRCS = $(C)/zmodem/sz.c
+sz_CFLAGS = -DPOSIX
+cron_SRCS = $(addprefix $(C)/cron/,cron.c tab.c misc.c)
+crontab_SRCS = $(addprefix $(C)/cron/,crontab.c tab.c misc.c)
+ps_SRCS = $(C)/ps/ps.c
+bzip2_SRCS = $(addprefix $(C)/bzip2-1.0.3/,bzip2.c blocksort.c huffman.c \
+	  crctable.c randtable.c compress.c decompress.c bzlib.c)
+bzip2_STACK = 4194304
+gzip_SRCS = $(addprefix $(C)/gzip-1.2.4/,gzip.c zip.c deflate.c trees.c bits.c \
+	  unzip.c inflate.c util.c crypt.c lzw.c unlzw.c unpack.c unlzh.c \
+	  getopt.c)
+gzip_CFLAGS = -D_POSIX_1_SOURCE=2 -DSTDC_HEADERS=1 -DNO_MEMORY_H=1 \
+	  -DHAVE_UNISTD_H=1 -DDIRENT=1
+tty_cmd_SRCS = $(C)/simple/tty.c
+
+# bc's library of maths functions (math.h) is made by a first bc built for
+# the host (fbc), which compiles libmath.b: as its own Makefile does it,
+# with sed for its fix_math.h (ed)
+$(bc_SRCS): $(O)/bc.stamp ;
+$(O)/bc.stamp: $(wildcard $(C)/bc/*)
+	rm -rf $(O)/bc-src && mkdir -p $(O) && cp -r $(C)/bc $(O)/bc-src
+	cd $(O)/bc-src && echo '""' > math.h && \
+		$(HOSTCC) -w -std=gnu89 -fcommon -o fbc bc.c scan.c util.c main.c \
+			number.c storage.c load.c execute.c global.c && \
+		./fbc -c libmath.b </dev/null > math.out && \
+		sed -e '1s/^/"/' -e 's/$$/\\/' math.out | sed '$$d' | \
+			sed '$$s/\\$$/"/' > math.h
+	touch $@
 # More stack and heap for the disk tools, for big file systems
 fsck_STACK = 1048576
 mkfs_STACK = 524288
@@ -106,7 +177,7 @@ ASH_GEN	= $(addprefix $(ASH)/,$(ASH_SRCS)) \
 	  $(addprefix $(ASH)/bltin/,echo.c expr.c operators.c regexp.c)
 EDITLINE = $(addprefix $(TOP)/lib/editline/,editline.c complete.c sysunix.c)
 sh_SRCS	= $(ASH_GEN) $(EDITLINE)
-sh_CFLAGS = -DSHELL -I$(ASH) -I$(TOP)/lib/editline -fcommon \
+sh_CFLAGS = -DSHELL -I$(ASH) -I$(TOP)/lib/editline \
 	  -DANSI_ARROWS -DHAVE_STDLIB -DHAVE_TCGETATTR -DHIDE -DUSE_DIRENT \
 	  -DHIST_SIZE=100 -DUSE_TERMCAP -DSYS_UNIX
 
@@ -157,7 +228,9 @@ $(O)/bin.proto: Makefile
 	  $(call proto_files,/usr/lib,$(LIB_SIMPLE)) echo "l /usr/bin/login /bin/login" ) > $@
 $(O)/usrbin.proto: Makefile
 	@mkdir -p $(O)
-	( $(call proto_files,/usr/bin,$(USR_SIMPLE)) $(call proto_links,/usr/bin,$(USR_LINKS)) ) > $@
+	( $(call proto_files,/usr/bin,$(USR_SIMPLE)) $(call proto_links,/usr/bin,$(USR_LINKS)) \
+	  $(foreach c,$(USR_BIG),echo "f /usr/bin/$(or $($(c)_NAME),$(c)) 755 $(O)/$(c).aout";) \
+	  $(call proto_links,/usr/bin,$(USR_BIG_LINKS)) ) > $@
 
 root.img: root.proto $(O)/bin.proto $(addprefix $(O)/,$(addsuffix .aout,$(BIN) $(LIB_SIMPLE))) $(ETCFILES) $(TOOLS)/mkfs68
 	cat root.proto $(O)/bin.proto > $(O)/root.proto

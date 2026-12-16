@@ -1,3 +1,5 @@
+/* SBC3 (gcc): the definitions marked with a comment saying static were
+ * static, but declared earlier without it, which gcc doesn't allow. */
 /*
  * a small awk clone
  *
@@ -90,7 +92,7 @@ initarg(arg0, argc, argv) char *arg0, **argv;
 {
   CELL *u;
   register int i;
-  register char str[4];
+  char str[4];		/* SBC3 (gcc): not register: its address is taken */
 
   ARGC = &install("ARGC", VAR|NUM, (char *)NULL, (double)argc+1, hashtab)->c_fval;
   u = install("ARGV", ARR, (char *)NULL, 0.0, hashtab);
@@ -105,7 +107,7 @@ initarg(arg0, argc, argv) char *arg0, **argv;
   }
 }
 
-static
+/*static*/
 hash(s) unsigned char *s;
 {
   register unsigned int h;
@@ -126,7 +128,7 @@ lookup(s, h) char *s; SYMBOL *h[];
   return (CELL *)NULL;
 }
 
-static CELL *
+/*static*/ CELL *
 install(name, type, sval, fval, h) char *name, *sval; double fval; SYMBOL *h[];
 {
   CELL *u;
@@ -138,7 +140,7 @@ install(name, type, sval, fval, h) char *name, *sval; double fval; SYMBOL *h[];
   return u;
 }
 
-static CELL *
+/*static*/ CELL *
 _install(name, type, sval, fval, h) char *name, *sval; double fval; SYMBOL *h[];{
   register SYMBOL *p;
   CELL *u;
@@ -285,7 +287,7 @@ printf("local_var_to_array\n");
   return u;
 }
 
-static
+/*static*/
 arrayelm(p, s) NODE *p; char *s;
 {
   CELL *u;

@@ -17,6 +17,8 @@ static char rcsid[] = "$Header: /cvsup/minix/src/commands/yap/getline.c,v 1.1.1.
 # include "output.h"
 # include "assert.h"
 
+long lseek();	/* SBC3 (gcc): for every function, not just one */
+
 extern int errno;
 
 # define BLOCKSIZE 2048		/* size of blocks */

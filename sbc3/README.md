@@ -372,3 +372,36 @@ then reads the ACRTC MODE jumper (input port IP5):
   `SBC3_TTY_RAMDAC` (`kernel/sbc3hw.h`); a kernel call per FIFO word would
   be too slow. `map_pages()` takes `MAP_CI` for that.
 - Kernel messages before TTY starts, and during shutdown, still go to SER1.
+
+## Stage 8: more commands
+
+In `/usr/bin` on the CF root, each built from its own directory in
+`commands/` with the options its own Makefile gives it:
+
+| Command | What it is |
+|---|---|
+| `elvis` (`vi`, `ex`, `view`) | the vi clone |
+| `mined` | Minix's own simple editor |
+| `make`, `awk`, `m4`, `bc`, `patch` | |
+| `yap` (`more`) | the pager |
+| `rz`, `sz` | ZMODEM file transfer over a serial line |
+| `gzip` (`gunzip`), `bzip2` (`bunzip2`, `bzcat`) | |
+| `cron`, `crontab`, `ps`, `tty` | |
+
+- `bc`'s library of maths functions (`math.h`) is compiled by a first bc
+  built for the host, as its Makefile does (in `sbc3/build/obj/bc-src`).
+- The `tty` command is built as `tty_cmd` (its files would clash with the
+  tty driver's in `sbc3/build/obj`) and installed as `/usr/bin/tty`.
+- `-fcommon` for everything: a variable defined (without `extern`) in more
+  than one file is one variable, as with the compilers Minix's programs
+  were written for.
+- Changes for gcc: `awk` had functions declared without `static` and
+  defined with it (the `static` is now a comment) and the address of a
+  `register` array; `yap` declared `lseek()` in one function and used it in
+  others; `bc` declares `getopt()` as Minix's `<unistd.h>` does.
+- `lib/m68k/float.c`: `frexp()` and `modf()` in C (on the PC they're in
+  assembler), which `awk` needs (and the maths library).
+- The CF root also has `/usr/preserve` (elvis) and `/usr/spool/crontabs`.
+- On the screen (`TERM=vt100`), the VT100 termcap entry says it has
+  scrolling regions, which the screen ignores, and arrow keys that send
+  `ESC O A`, where the keyboard sends `ESC [ A`.

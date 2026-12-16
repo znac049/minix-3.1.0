@@ -1,3 +1,5 @@
+/* SBC3 (gcc): the definitions marked with a comment saying static were
+ * static, but declared earlier without it, which gcc doesn't allow. */
 /*
  * a small awk clone
  *
@@ -105,10 +107,10 @@ parse()
 }
 
 #define MAXARG		100
-static char *argnam[MAXARG];
-static int narg;
+/*static*/ char *argnam[MAXARG];
+/*static*/ int narg;
 
-static
+/*static*/
 dousrfun()
 {
   CELL *u;
@@ -179,7 +181,7 @@ interactive()
 }
 */
 
-static
+/*static*/
 iscntl(t)
 {
   static int tab[] = {
@@ -193,7 +195,7 @@ iscntl(t)
   return tab[i];
 }
 
-static NODE *
+/*static*/ NODE *
 pastat()
 {
   NODE *p, *q, *r;
@@ -220,7 +222,7 @@ pastat()
   return p;
 }
 
-static NODE *
+/*static*/ NODE *
 stat()
 {
   NODE *p, *q, *r;
@@ -310,14 +312,14 @@ stat()
   return p;
 }
 
-static
+/*static*/
 skipeol()
 {
   while (sym == EOL)
 	lex();
 }
 
-static NODE *
+/*static*/ NODE *
 doprint(fmt)
 {
   NODE *p, *q, *r;
@@ -369,7 +371,7 @@ doprint(fmt)
   return r;
 }
 
-static NODE *
+/*static*/ NODE *
 doif()
 {
   NODE *p, *q, *r;
@@ -395,7 +397,7 @@ doif()
   return node3(IF, p, q, r);
 }
 
-static NODE *
+/*static*/ NODE *
 dowhile()
 {
   NODE *p, *q;
@@ -411,7 +413,7 @@ dowhile()
   return node2(WHILE, p, q);
 }
 
-static NODE *
+/*static*/ NODE *
 dofor()
 {
   NODE *p, *q, *r, *s;
@@ -473,7 +475,7 @@ printf("***FOR_IN_ARG(%d)***\n", sym);
   return r;
 }
 
-static NODE *
+/*static*/ NODE *
 body()
 {
   NODE *r;
@@ -492,7 +494,7 @@ body()
   return r;
 }
 
-static NODE *
+/*static*/ NODE *
 dodo()
 {
   NODE *p, *q;
@@ -514,7 +516,7 @@ dodo()
   return node2(DO, p, q);
 }
 
-static NODE *
+/*static*/ NODE *
 doreturn()
 {
   NODE *p, *q, *r;
@@ -546,7 +548,7 @@ doreturn()
   return r;
 }
 
-static NODE *
+/*static*/ NODE *
 expr()
 {
   NODE *p;
@@ -557,13 +559,13 @@ expr()
   return p;
 }
 
-static isassign(sym)
+/*static*/ isassign(sym)
 {
   return (sym == ASSIGN || sym == ADDEQ || sym == SUBEQ || sym == MULTEQ
   	|| sym == DIVEQ || sym == MODEQ || sym == POWEQ);
 }
 
-static NODE *
+/*static*/ NODE *
 doassign(op, p) NODE *p;
 {	/* evaluate right to left */
   NODE *q;
@@ -575,7 +577,7 @@ doassign(op, p) NODE *p;
   return node3(ASSIGN, (NODE *)op, p, q);
 }
 
-static NODE *
+/*static*/ NODE *
 expr1()
 {
   NODE *p, *q;
@@ -603,7 +605,7 @@ printf("expr1(%d)(%s)\n", sym, text);
   return p;	/* 930213 */
 }
 
-static NODE *
+/*static*/ NODE *
 expr2()
 {
   NODE *p;
@@ -620,7 +622,7 @@ printf("expr2(%d)(%s)\n", sym, text);
   return p;
 }
 
-static NODE *
+/*static*/ NODE *
 expr3()
 {
   NODE *p;
@@ -637,7 +639,7 @@ printf("expr3(%d)(%s)\n", sym, text);
   return p;
 }
 
-static NODE *
+/*static*/ NODE *
 expr4()
 {
   NODE *p;
@@ -663,7 +665,7 @@ printf("expr4(%d)(%s)\n", sym, text);
   return p;
 }
 
-static NODE *
+/*static*/ NODE *
 expr5()
 {
   NODE *p, *q;
@@ -679,7 +681,7 @@ printf("expr5(%d)(%s)\n", sym, text);
   return p;
 }
 
-static iscat(sym)
+/*static*/ iscat(sym)
 {
   static int ctab[] = {
 	ADD, SUB, MULT, DIV, MOD, INC, DEC, STRING, NUMBER, IDENT, '(',
@@ -693,7 +695,7 @@ static iscat(sym)
   return j;
 }
 
-static NODE *
+/*static*/ NODE *
 expr6()
 {
   register int sign = sym;
@@ -723,7 +725,7 @@ printf("expr6(%d)(%s)\n", sym, text);
   return p;
 }
 
-static NODE *
+/*static*/ NODE *
 expr7()
 {
   register int op;
@@ -747,7 +749,7 @@ printf("expr7(%d)(%s)\n", sym, text);
   return p;
 }
 
-static NODE *
+/*static*/ NODE *
 expr8()
 {
   NODE *p;
@@ -770,7 +772,7 @@ printf("expr8(%d)(%s)\n", sym, text);
   return p;
 }
 
-static NODE *
+/*static*/ NODE *
 expr9()
 {
   NODE *p, *q;
@@ -813,12 +815,12 @@ printf("expr9(%d)(%s)\n", sym, text);
   return p;
 }
 
-static isincdec(sym)
+/*static*/ isincdec(sym)
 {
   return sym == INC ? 1 : (sym == DEC ? -1 : 0);
 }
 
-static NODE *
+/*static*/ NODE *
 expr10()
 {
   NODE *p, *q;
@@ -939,7 +941,7 @@ getlineflg = gsave; printflg = psave;
   return p;
 }
 
-static NODE *
+/*static*/ NODE *
 dofuncn(fun, op) CELL *op;
 {
   NODE *p;
@@ -985,7 +987,7 @@ printf("sym(%d)sym1(%d)(%d)\n", sym, sym1, isarg(text));
   return p;
 }
 
-static NODE *
+/*static*/ NODE *
 doarray(u) CELL *u;
 {
   NODE *p;
@@ -1011,7 +1013,7 @@ doarray(u) CELL *u;
   return p;
 }
 
-static NODE *
+/*static*/ NODE *
 doelement(q) NODE *q;
 {
   NODE *p;

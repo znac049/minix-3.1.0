@@ -5,3 +5,6 @@ d /usr/src 755
 d /usr/tmp 1777
 d /usr/local 755
 d /usr/local/bin 755
+d /usr/preserve 755
+d /usr/spool 755
+d /usr/spool/crontabs 755
