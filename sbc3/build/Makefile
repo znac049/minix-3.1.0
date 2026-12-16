@@ -125,8 +125,9 @@ yap_SRCS = $(addprefix $(C)/yap/,assert.c commands.c display.c getcomm.c \
 yap_STACK = 262144
 m4_SRCS = $(addprefix $(C)/m4/,main.c eval.c serv.c look.c misc.c expr.c)
 m4_CFLAGS = -DEXTENDED
-bc_SRCS = $(addprefix $(O)/bc-src/,bc.c scan.c util.c main.c number.c \
-	  storage.c load.c execute.c global.c)
+# (bc reads its maths library, /usr/lib/libmath.b, when it's run)
+bc_SRCS = $(addprefix $(C)/bc/,bc.c scan.c util.c main.c number.c storage.c \
+	  load.c execute.c global.c)
 patch_SRCS = $(addprefix $(C)/patch/,patch.c pch.c inp.c util.c version.c)
 patch_CFLAGS = -DVOIDSIG -DSMALL
 patch_STACK = 1048576
@@ -146,20 +147,6 @@ gzip_SRCS = $(addprefix $(C)/gzip-1.2.4/,gzip.c zip.c deflate.c trees.c bits.c \
 gzip_CFLAGS = -D_POSIX_1_SOURCE=2 -DSTDC_HEADERS=1 -DNO_MEMORY_H=1 \
 	  -DHAVE_UNISTD_H=1 -DDIRENT=1
 tty_cmd_SRCS = $(C)/simple/tty.c
-
-# bc's library of maths functions (math.h) is made by a first bc built for
-# the host (fbc), which compiles libmath.b: as its own Makefile does it,
-# with sed for its fix_math.h (ed)
-$(bc_SRCS): $(O)/bc.stamp ;
-$(O)/bc.stamp: $(wildcard $(C)/bc/*)
-	rm -rf $(O)/bc-src && mkdir -p $(O) && cp -r $(C)/bc $(O)/bc-src
-	cd $(O)/bc-src && echo '""' > math.h && \
-		$(HOSTCC) -w -std=gnu89 -fcommon -o fbc bc.c scan.c util.c main.c \
-			number.c storage.c load.c execute.c global.c && \
-		./fbc -c libmath.b </dev/null > math.out && \
-		sed -e '1s/^/"/' -e 's/$$/\\/' math.out | sed '$$d' | \
-			sed '$$s/\\$$/"/' > math.h
-	touch $@
 # More stack and heap for the disk tools, for big file systems
 fsck_STACK = 1048576
 mkfs_STACK = 524288
@@ -206,6 +193,9 @@ define PROGRAM
 $(O)/$(1).elf: $(call objs,$(1)) $(LIBDIR)/crtso.o $(LIBDIR)/libc.a prog.ld
 	$(LD) $(LDFLAGS) -o $$@ $(LIBDIR)/crtso.o $(call objs,$(1)) \
 		-L$(LIBDIR) $($(1)_LIBS) -lc $(LIBGCC)
+	@if $(CROSS)nm $$@ | grep -qE ' T __[a-z]+xf[0-9]?$$$$'; then \
+		echo "$$@: uses gcc's 96-bit long double, whose functions in libgcc need an FPU"; \
+		rm -f $$@; exit 1; fi
 $(O)/$(1).aout: $(O)/$(1).elf $(TOOLS)/elf2aout
 	$(TOOLS)/elf2aout -b 0 -s $(or $($(1)_STACK),$(2)) $$< $$@
 $(foreach s,$($(1)_SRCS),$(eval $(O)/$(1)/$(notdir $(s:.c=.o)): $(s) ; @mkdir -p $(O)/$(1) && $(CC) $(CFLAGS) $($(1)_CFLAGS) -I$(dir $(s)) -c -o $$@ $$<))

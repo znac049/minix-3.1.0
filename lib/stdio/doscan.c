@@ -181,7 +181,7 @@ _doscan(register FILE *stream, const char *format, va_list ap)
 	int		kind;
 	register int	ic = EOF;	/* the input character */
 #ifndef	NOFLOAT
-	long double	ld_val;
+	LDOUBLE	ld_val;
 #endif
 
 	if (!*format) return 0;
@@ -431,7 +431,7 @@ _doscan(register FILE *stream, const char *format, va_list ap)
 			if (!(flags & FL_NOASSIGN)) {
 				ld_val = strtod(inp_buf, &tmp_string);
 				if (flags & FL_LONGDOUBLE)
-					*va_arg(ap, long double *) = (long double) ld_val;
+					*va_arg(ap, LDOUBLE *) = (LDOUBLE) ld_val;
 				else
 				    if (flags & FL_LONG)
 					*va_arg(ap, double *) = (double) ld_val;

@@ -388,8 +388,7 @@ In `/usr/bin` on the CF root, each built from its own directory in
 | `gzip` (`gunzip`), `bzip2` (`bunzip2`, `bzcat`) | |
 | `cron`, `crontab`, `ps`, `tty` | |
 
-- `bc`'s library of maths functions (`math.h`) is compiled by a first bc
-  built for the host, as its Makefile does (in `sbc3/build/obj/bc-src`).
+- `bc` reads its maths library (`bc -l`) from `/usr/lib/libmath.b`.
 - The `tty` command is built as `tty_cmd` (its files would clash with the
   tty driver's in `sbc3/build/obj`) and installed as `/usr/bin/tty`.
 - `-fcommon` for everything: a variable defined (without `extern`) in more
@@ -405,10 +404,21 @@ In `/usr/bin` on the CF root, each built from its own directory in
 - On the screen (`TERM=vt100`), the VT100 termcap entry says it has
   scrolling regions, which the screen ignores, and arrow keys that send
   `ESC O A`, where the keyboard sends `ESC [ A`.
-- **Software floating point** (`lib/m68k/softfloat`): the cross compiler's
+- **Software floating point** (`lib/m68k/softfp`): the cross compiler's
   libgcc is built for a 68881, so its floating point functions (which
-  `-msoft-float` code calls for every `double` operation) return their
-  results in the FPU's registers, and the first one used traps (line 1111)
-  on the SBC3. libc now has gcc's own m68k soft-float routines (libgcc's
-  `lb1sf68.S` and `fpgnulib.c`, from gcc 13.3.0), which come before libgcc
-  on the link line. No program or the kernel has an FPU instruction left.
+  `-msoft-float` code calls for every `double` operation) use FPU
+  instructions and return their results in the FPU's registers, and the
+  first one used traps (line 1111) on the SBC3. libc now has the board's
+  own library's soft floating point (`softfp.c` and `arith.c` from
+  mega-micros-sbc3's `src/lib/softfp`, unchanged, without the SBC-4's FPU
+  path), which comes before libgcc on the link line. No program or the
+  kernel has an FPU instruction left.
+- **long double**: gcc's m68k `long double` is 96 bits, which that doesn't
+  do, so where libc's printf and scanf code uses it (`stdio/loc_incl.h`,
+  `stdio/ecvt.c`, `stdio/doscan.c`, `fphook/fphook.c`) it's `LDOUBLE`,
+  which is `double` on the m68k, as with Minix's own compilers. Linking a
+  program fails if it would need libgcc's 96-bit functions.
+- **printf's %f, %e, %g and strtod()**: Minix's libc has stubs for these
+  ("cannot print floating point"), and programs that want the real ones
+  are linked with `cc -f`. On the SBC3 libc has the real ones
+  (`lib/fphook/fphook.c`) instead of the stubs.

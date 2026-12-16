@@ -1,0 +1,21 @@
+Software floating point for the SBC3's 68030, which has no FPU: the board's
+own library's (mega-micros-sbc3, src/lib/softfp, commit e87d4fe, by Bob Green,
+MIT licence), unchanged:
+
+  softfp.c    conversions between float, double and integers
+  arith.c     arithmetic and comparisons, correctly rounded (after
+              Berkeley SoftFloat 3)
+
+built with BAREMETAL defined, so without the SBC-4's FPU path (Minix
+doesn't save the FPU's state between processes), and with types.h for
+their integer types.
+
+They're needed because the cross compiler's libgcc (Debian/Ubuntu's
+m68k-linux-gnu) is built for a 68881: its versions of these functions use
+FPU instructions and return their results in the FPU's registers, where
+code built with -msoft-float (all of Minix here) doesn't look. They're in
+libc, which comes before libgcc on the link line, so they're used instead.
+
+long double is gcc's 96-bit format on the m68k, which these don't do: the
+two places in libc that use it (fphook/fphook.c, stdio/doscan.c) use
+double instead on the m68k, as Minix's own compilers did.

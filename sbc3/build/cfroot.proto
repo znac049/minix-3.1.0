@@ -8,3 +8,4 @@ d /usr/local/bin 755
 d /usr/preserve 755
 d /usr/spool 755
 d /usr/spool/crontabs 755
+f /usr/lib/libmath.b 644 ../../commands/bc/libmath.b

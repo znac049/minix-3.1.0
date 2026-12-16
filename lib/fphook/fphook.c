@@ -10,7 +10,7 @@
 int _fp_hook = 1;
 
 static char *
-_pfloat(long double r, register char *s, int n, int flags)
+_pfloat(LDOUBLE r, register char *s, int n, int flags)
 {
 	register char *s1;
 	int sign, dp;
@@ -43,7 +43,7 @@ _pfloat(long double r, register char *s, int n, int flags)
 }
 
 static char *
-_pscien(long double r, register char *s, int n, int flags)
+_pscien(LDOUBLE r, register char *s, int n, int flags)
 {
 	int sign, dp; 
 	register char *s1;
@@ -83,7 +83,7 @@ _pscien(long double r, register char *s, int n, int flags)
 #define	USE_EXP(exp, ndigits)	(((exp) < LOW_EXP + 1) || (exp >= ndigits + 1))
 
 static char *
-_gcvt(long double value, int ndigit, char *s, int flags)
+_gcvt(LDOUBLE value, int ndigit, char *s, int flags)
 {
 	int sign, dp;
 	register char *s1, *s2;
@@ -151,10 +151,10 @@ char *
 _f_print(va_list *ap, int flags, char *s, char c, int precision)
 {
 	register char *old_s = s;
-	long double ld_val;
+	LDOUBLE ld_val;
 
-	if (flags & FL_LONGDOUBLE) ld_val = va_arg(*ap, long double);
-	else ld_val = (long double) va_arg(*ap, double);
+	if (flags & FL_LONGDOUBLE) ld_val = va_arg(*ap, LDOUBLE);
+	else ld_val = (LDOUBLE) va_arg(*ap, double);
 
 	switch(c) {
 	case 'f':

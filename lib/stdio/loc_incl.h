@@ -20,8 +20,18 @@ FILE *popen(const char *command, const char *type);
 FILE *fdopen(int fd, const char *mode);
 
 #ifndef	NOFLOAT
-char *_ecvt(long double value, int ndigit, int *decpt, int *sign);
-char *_fcvt(long double value, int ndigit, int *decpt, int *sign);
+/* SBC3 (gcc, m68k): long double in stdio and fphook is double, as with
+ * Minix's own compilers. gcc's m68k long double is 96 bits, and the
+ * software floating point (lib/m68k/softfp) does only float and double.
+ */
+#ifdef __mc68000__
+#define LDOUBLE	double
+#else
+#define LDOUBLE	long double
+#endif
+
+char *_ecvt(LDOUBLE value, int ndigit, int *decpt, int *sign);
+char *_fcvt(LDOUBLE value, int ndigit, int *decpt, int *sign);
 #endif	/* NOFLOAT */
 #endif
 

@@ -3,11 +3,12 @@
 #ifndef NOFLOAT
 
 #include	"../ansi/ext_fmt.h"
+#include	"loc_incl.h"	/* SBC3: for LDOUBLE */
 void _dbl_ext_cvt(double value, struct EXTEND *e);
 char *_ext_str_cvt(struct EXTEND *e, int ndigit, int *decpt, int * sign, int ecvtflag);
 
 static char *
-cvt(long double value, int ndigit, int *decpt, int *sign, int ecvtflag)
+cvt(LDOUBLE value, int ndigit, int *decpt, int *sign, int ecvtflag)
 {
 	struct EXTEND e;
 
@@ -16,14 +17,14 @@ cvt(long double value, int ndigit, int *decpt, int *sign, int ecvtflag)
 }
 
 char *
-_ecvt(long double value, int ndigit, int *decpt, int *sign)
+_ecvt(LDOUBLE value, int ndigit, int *decpt, int *sign)
 {
 
 	return cvt(value, ndigit, decpt, sign, 1);
 }
 
 char *
-_fcvt(long double value, int ndigit, int *decpt, int *sign)
+_fcvt(LDOUBLE value, int ndigit, int *decpt, int *sign)
 {
 	return cvt(value, ndigit, decpt, sign, 0);
 }
