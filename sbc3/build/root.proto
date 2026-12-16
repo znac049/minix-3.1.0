@@ -39,5 +39,6 @@ f /etc/passwd 644 root/passwd
 f /etc/group 644 root/group
 f /etc/profile 644 root/profile
 f /etc/termcap 644 ../../etc/termcap
+f /etc/hostname.file 644 root/hostname.file
 
 # /bin's commands are added by the Makefile

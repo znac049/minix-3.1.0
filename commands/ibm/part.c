@@ -1697,6 +1697,7 @@ void m_read(int ev, object_t *op)
 
 	memcpy(table+1, bootblock+PART_TABLE_OFF,
 					NR_PARTITIONS * sizeof(table[1]));
+	part_byteswap(table+1, NR_PARTITIONS);
 	for (i= 1; i <= NR_PARTITIONS; i++) {
 		if ((table[i].bootind & ~ACTIVE_FLAG) != 0) break;
 	}
@@ -1789,6 +1790,8 @@ void m_write(int ev, object_t *op)
 		}
 	}
 	memcpy(bootblock+PART_TABLE_OFF, new_table, sizeof(new_table));
+	part_byteswap((struct part_entry *) (bootblock+PART_TABLE_OFF),
+							NR_PARTITIONS);
 	bootblock[510]= 0x55;
 	bootblock[511]= 0xAA;
 
@@ -1855,6 +1858,7 @@ void m_dump(int ev, object_t *op)
 
 	memcpy(table, bootblock+PART_TABLE_OFF,
 					NR_PARTITIONS * sizeof(table[0]));
+	part_byteswap(table, NR_PARTITIONS);
 	for (i= 0; i < NR_PARTITIONS; i++) {
 		pe= &table[i];
 		stat_start(0);

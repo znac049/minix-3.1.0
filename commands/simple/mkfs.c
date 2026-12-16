@@ -24,7 +24,7 @@
 #include <minix/type.h>
 #include <minix/minlib.h>
 #include "../../servers/fs/const.h"
-#if (MACHINE == IBM_PC)
+#if (MACHINE == IBM_PC || MACHINE == SBC3)
 #include <minix/partition.h>
 #include <minix/u64.h>
 #include <sys/ioctl.h>

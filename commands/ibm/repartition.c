@@ -243,6 +243,7 @@ int main(int argc, char **argv)
 			arg0, table_file);
 		exit(1);
 	}
+	part_byteswap(table, NR_PARTITIONS);
 	if (needsort) partsort(table);
 
 	/* Show the geometry of the affected drive or partition. */

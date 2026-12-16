@@ -83,6 +83,8 @@ void find_exist(struct part_entry *exist, int sysind, int nr)
 
 		|| close(f) < 0
 	) fatal(device);
+	part_byteswap(oldtable, NR_PARTITIONS);
+	signature= PART_LE16(signature);
 
 	minlow= 0;
 	n= 0;
@@ -116,7 +118,7 @@ void find_exist(struct part_entry *exist, int sysind, int nr)
 void write_table(void)
 {
 	int f;
-	u16_t signature= 0xAA55;
+	u16_t signature= PART_LE16(0xAA55);
 	struct part_entry newtable[NR_PARTITIONS];
 	int i;
 
@@ -126,6 +128,7 @@ void write_table(void)
 	}
 
 	for (i= 0; i < NR_PARTITIONS; i++) newtable[i]= table[1 + 2*i];
+	part_byteswap(newtable, NR_PARTITIONS);
 
 	if ((f= open(device, O_WRONLY)) < 0
 

@@ -64,10 +64,11 @@ init_SRCS = $(TOP)/servers/init/init.c
 
 # ---- commands ----
 # /bin, on both root file systems: the shell (ash) and the basics
-BIN_SIMPLE = cat chmod cp date df env getty grep head intr kill login ls mkdir \
-	  mknod mount od printenv printf printroot pwd rmdir sed sleep sort stty \
-	  sync tail touch umount uname update wc
-BIN	= sh halt $(BIN_SIMPLE)
+BIN_SIMPLE = cat chmod cp date df env fsck getty grep head intr kill login ls \
+	  mkdir mkfs mknod mount od printenv printf printroot pwd readall rmdir \
+	  sed sleep sort stty sync tail touch umount uname update wc
+BIN_IBM	= part partition repartition	# from commands/ibm: partition tables
+BIN	= sh halt $(BIN_SIMPLE) $(BIN_IBM)
 BIN_LINKS = reboot:halt ln:cp mv:cp rm:cp
 # and on both: getty runs /usr/bin/login, and crypt() runs /usr/lib/pwdauth
 LIB_SIMPLE = pwdauth
@@ -75,7 +76,7 @@ LIB_SIMPLE = pwdauth
 # /usr/bin, on the CF root file system only
 USR_SIMPLE = banner basename cal calendar cdiff cgrep chmem chown chroot ci \
 	  cksum cmp co comm compress crc cut dd dev2name devsize dhrystone diff \
-	  dirname du ed expand factor fgrep file find fold fsck id ifdef install \
+	  dirname du ed expand factor fgrep file find fold id ifdef install \
 	  join last look mkfifo nice nm paste pr rev shar size split stat \
 	  strings strip sum sysenv tar tee termcap time tr treecmp tsort ttt \
 	  uniq unexpand uud uue which who whoami write xargs yes
@@ -85,7 +86,12 @@ COMMANDS = $(BIN) $(LIB_SIMPLE) $(USR_SIMPLE)
 
 halt_SRCS = $(TOP)/commands/reboot/halt.c $(TOP)/commands/reboot/log.c
 $(foreach c,$(BIN_SIMPLE) $(LIB_SIMPLE) $(USR_SIMPLE),$(eval $(c)_SRCS = $(TOP)/commands/simple/$(c).c))
+$(foreach c,$(BIN_IBM),$(eval $(c)_SRCS = $(TOP)/commands/ibm/$(c).c))
 df_CFLAGS = -I$(TOP)
+# More stack and heap for the disk tools, for big file systems
+fsck_STACK = 1048576
+mkfs_STACK = 524288
+part_STACK = 262144
 
 # ash, from commands/ash: some of its sources are generated, by scripts and
 # by programs built for the host (mksignames with Minix's signal numbers)
@@ -129,7 +135,7 @@ $(O)/$(1).elf: $(call objs,$(1)) $(LIBDIR)/crtso.o $(LIBDIR)/libc.a prog.ld
 	$(LD) $(LDFLAGS) -o $$@ $(LIBDIR)/crtso.o $(call objs,$(1)) \
 		-L$(LIBDIR) $($(1)_LIBS) -lc $(LIBGCC)
 $(O)/$(1).aout: $(O)/$(1).elf $(TOOLS)/elf2aout
-	$(TOOLS)/elf2aout -b 0 -s $(2) $$< $$@
+	$(TOOLS)/elf2aout -b 0 -s $(or $($(1)_STACK),$(2)) $$< $$@
 $(foreach s,$($(1)_SRCS),$(eval $(O)/$(1)/$(notdir $(s:.c=.o)): $(s) ; @mkdir -p $(O)/$(1) && $(CC) $(CFLAGS) $($(1)_CFLAGS) -I$(dir $(s)) -c -o $$@ $$<))
 endef
 

@@ -284,3 +284,33 @@ the instruction cache only, anything else (or nothing) both. The kernel's
 banner says which: `Mega-Micros SBC3, 68030, caches on`. For example,
 `minixboot /cf0a/boot/minixcf.img rootdev=c0d0p1 cache=0`.
 
+
+## Stage 6: file system and partition tools on the board
+
+In `/bin` on both root file systems, so the RAM root (`minix.img`) can
+repair or rebuild the CF root:
+
+| Command | What it does |
+|---|---|
+| `mkfs /dev/c0d0p2` | make a V3 file system (big-endian, as FS wants it on the SBC3) |
+| `fsck /dev/c0d0p2` | check and repair one (unmount it first) |
+| `part` | the full-screen partition table editor (VT100) |
+| `partition`, `repartition` | write a partition table from the command line; tell the driver about a new one |
+| `readall /dev/c0d0p1` | read every block, to find bad ones |
+
+- `commands/simple/mkfs.c` was only built for the PC: it now includes the
+  partition headers for the SBC3 too, to size the device with `DIOCGETP`.
+- Partition tables are little-endian on the card. `include/ibm/partition.h`
+  has `PART_LE16`, `PART_LE32` and `part_byteswap()`, which do nothing on
+  little-endian machines, and `part`, `partition` and `repartition` use them
+  where they read and write a table. The driver's own reader
+  (`drivers/libdriver/drvlib.c`) swaps as before.
+- `part` looks for `/usr/mdec/masterboot` only to make a new boot block
+  for a card with none, and goes on without it: the SBC3 doesn't boot from
+  the MBR.
+- The driver reads a card's partition table when nothing on the card is
+  open, so with the root on the card a new table is seen at the next boot
+  (or straight away with `repartition`).
+- `fsck`, `mkfs` and `part` get more stack and heap than other commands
+  (`<prog>_STACK` in `sbc3/build/Makefile`).
+- The host name is `sbc3` (`/etc/hostname.file`, read by `uname`).
