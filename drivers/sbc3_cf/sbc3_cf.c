@@ -82,6 +82,7 @@
 PRIVATE struct cf {
   int state;			/* see below */
   int open_ct;			/* in-use count */
+  int shown;			/* its partitions have been reported */
   unsigned long sectors;	/* size of the card */
   unsigned heads, secspt;	/* its nominal geometry, for DIOCGETP */
   char model[41];		/* what it says it is */
@@ -106,6 +107,7 @@ FORWARD _PROTOTYPE( int cf_transfer, (int proc_nr, int opcode,
 		off_t position, iovec_t *iov, unsigned nr_req) );
 FORWARD _PROTOTYPE( void cf_geometry, (struct partition *entry) );
 FORWARD _PROTOTYPE( int cf_identify, (void) );
+FORWARD _PROTOTYPE( void cf_show_parts, (void) );
 FORWARD _PROTOTYPE( int cf_wait, (unsigned mask, unsigned value,
 							unsigned *status) );
 FORWARD _PROTOTYPE( int cf_command, (unsigned long sector, unsigned count,
@@ -195,8 +197,57 @@ message *m_ptr;
 
   if (w_cf->open_ct++ == 0) {
 	partition(&cf_dtab, cf_drive * DEV_PER_DRIVE, P_PRIMARY, 0);
+	if (!w_cf->shown) {
+		w_cf->shown = 1;
+		cf_show_parts();
+	}
   }
   return(OK);
+}
+
+/*===========================================================================*
+ *				cf_show_parts				     *
+ *===========================================================================*/
+PRIVATE void cf_show_parts()
+{
+/* Say what partitions are on the card, the first time it's opened: Minix
+ * numbers them in order of where they start, which can differ from their
+ * order in the table (Linux's numbering).
+ */
+  static u8_t mbr[SECTOR_SIZE];
+  struct device *dv;
+  unsigned long base, size, lowsec;
+  u8_t *pe;
+  int p, i, type, found = 0;
+
+  if (cf_rw(SELF, DEV_GATHER, 0L, (vir_bytes) mbr, 1) != OK) return;
+  if (mbr[510] != 0x55 || mbr[511] != 0xAA) {
+	printf("%s: no partition table\n", cf_name());
+	return;
+  }
+  for (p = 0; p < NR_PARTITIONS; p++) {
+	dv = &w_cf->part[1 + p];
+	if (cmp64u(dv->dv_size, 0) == 0) continue;
+	base = div64u(dv->dv_base, SECTOR_SIZE);
+	size = div64u(dv->dv_size, SECTOR_SIZE);
+
+	/* Its type, from the table entry that starts there. */
+	type = 0;
+	for (i = 0; i < NR_PARTITIONS; i++) {
+		pe = &mbr[PART_TABLE_OFF + i * 16];
+		lowsec = pe[8] | (pe[9] << 8) | ((unsigned long) pe[10] << 16)
+					| ((unsigned long) pe[11] << 24);
+		if (pe[4] != NO_PART && lowsec == base) type = pe[4];
+	}
+	printf("%sp%d: type %02x, sectors %lu-%lu (%lu MB)\n", cf_name(), p,
+		type, base, base + size - 1, size / 2048);
+	if (type == 0xEE) {
+		printf("%s: the card has a GPT partition table: Minix can only "
+			"use an MBR one\n", cf_name());
+	}
+	found = 1;
+  }
+  if (!found) printf("%s: no partitions\n", cf_name());
 }
 
 /*===========================================================================*

@@ -355,7 +355,7 @@ static void usage(void) {
 
 int main(int argc, char *argv[]) {
     static char memory_param[64], clock_param[32], image_param[96];
-    static char time_param[32], rootdev_param[32];
+    static char time_param[32], rootdev_param[32], ramimage_param[40];
     uint32_t tramp_size = boot_trampoline_end - boot_trampoline;
     uint32_t lo = SBC3_LOAD_LOW, hi = 0, size, image, tramp, stack_top, psize;
     ram_bank_t banks[NUM_BANKS];
@@ -489,6 +489,15 @@ int main(int argc, char *argv[]) {
         }
         sprintf(rootdev_param, "rootdev=%d", dev);
         set_param(rootdev_param);
+
+        // FS asks for these whatever the root is
+        if (find_param("ramimagedev") < 0) {
+            sprintf(ramimage_param, "ramimagedev=%d", dev);
+            set_param(ramimage_param);
+        }
+        if (find_param("ramsize") < 0) {
+            set_param("ramsize=0");
+        }
     }
 
     // FS maps the boot image's "driver" process onto a controller
