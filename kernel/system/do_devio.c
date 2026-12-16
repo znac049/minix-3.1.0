@@ -31,6 +31,8 @@ register message *m_ptr;	/* pointer to request message */
         return(EPERM);
     if (m_ptr->DIO_REQUEST == DIO_INPUT) {
         m_ptr->DIO_VALUE = io_read(addr, m_ptr->DIO_TYPE);
+    } else if (addr == DUART_IMR && m_ptr->DIO_TYPE == DIO_BYTE) {
+        duart_set_imr((unsigned) m_ptr->DIO_VALUE);	/* the kernel's to set */
     } else {
         io_write(addr, m_ptr->DIO_TYPE, (unsigned) m_ptr->DIO_VALUE);
 #if SBC3_WATCHDOG

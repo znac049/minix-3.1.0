@@ -60,6 +60,7 @@ EXTERN int irq_actids[NR_IRQ_VECTORS];		/* IRQ ID bits active */
 EXTERN int irq_use;				/* map of all in-use irq's */
 EXTERN int mon_return;			/* always 0: Minix overwrites the monitor */
 EXTERN unsigned long sbc3_outputs;	/* device writes, for SBC3_WATCHDOG */
+EXTERN int sbc3_tty_kmess;		/* TTY prints kernel messages now */
 extern struct boot_image image[]; 	/* system image processes */
 extern char *t_stack[];			/* task stack space */
 #endif

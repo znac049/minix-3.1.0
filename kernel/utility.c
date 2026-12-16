@@ -139,7 +139,8 @@ int c;					/* character to append */
  */
   if (c != END_OF_KMESS) {
 #if (MACHINE == SBC3) && SBC3_KMESS_SERIAL
-      sbc3_putc(c);			/* also straight to the console */
+      if (! sbc3_tty_kmess || shutdown_started)
+          sbc3_putc(c);			/* also straight to the console */
 #endif
       kmess.km_buf[kmess.km_next] = c;	/* put normal char in buffer */
       if (kmess.km_size < KMESS_BUF_SIZE)

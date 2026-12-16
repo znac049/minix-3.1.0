@@ -23,7 +23,7 @@ MODULES = pm fs rs tty memory log init
 
 all: stub-image.img
 
-$(TOOLS)/%:
+$(TOOLS)/%: $(TOOLS)/%.c $(TOOLS)/../include/sbc3boot.h $(TOOLS)/../include/sbc3layout.h
 	$(MAKE) -C $(TOOLS) $*
 
 kernel.elf: head.o stub.o link.ld

@@ -48,7 +48,7 @@ info: test2.img $(TOOLS)/imginfo
 $(KERNEL):
 	$(MAKE) -C $(TOP)/kernel -f Makefile.sbc3
 
-$(TOOLS)/%:
+$(TOOLS)/%: $(TOOLS)/%.c $(TOOLS)/../include/sbc3boot.h $(TOOLS)/../include/sbc3layout.h
 	$(MAKE) -C $(TOOLS) $*
 
 $(O)/%.aout: $(O)/%.elf $(TOOLS)/elf2aout

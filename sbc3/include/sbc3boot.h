@@ -56,6 +56,7 @@
 #define SBC3_A_MAGIC0       0x01
 #define SBC3_A_MAGIC1       0x03
 #define SBC3_A_SEP          0x20
+#define SBC3_A_IMG          0x08		/* an image (the root FS), not a program */
 #define SBC3_A_EXEC         0x10
 #define SBC3_A_M68K         0x0B
 

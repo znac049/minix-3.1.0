@@ -63,6 +63,11 @@
 #define NR_BUF_HASH	 512	/* size of buf hash table; MUST BE POWER OF 2*/
 #endif
 
+#if (MACHINE == SBC3)
+#define NR_BUFS		 256	/* # blocks in the buffer cache: 1 MB */
+#define NR_BUF_HASH	 256	/* size of buf hash table; MUST BE POWER OF 2*/
+#endif
+
 #endif	/* _MINIX_SMALL */
 
 /* Number of controller tasks (/dev/cN device classes). */
@@ -77,7 +82,11 @@
 /* Include or exclude an image of /dev/boot in the boot image. 
  * Please update the makefile in /usr/src/tools/ as well.
  */
+#if (MACHINE == SBC3)
+#define ENABLE_BOOTDEV	   1	/* the root FS image comes with the boot image */
+#else
 #define ENABLE_BOOTDEV	   0	/* load image of /dev/boot at boot time */
+#endif
 
 /* DMA_SECTORS may be increased to speed up DMA based drivers. */
 #define DMA_SECTORS        1	/* DMA buffer size (must be >= 1) */
@@ -95,9 +104,15 @@
 /* NR_CONS, NR_RS_LINES, and NR_PTYS determine the number of terminals the
  * system can handle.
  */
+#if (MACHINE == SBC3)
+#define NR_CONS            1	/* the console: DUART channel A */
+#define	NR_RS_LINES	   0	/* channel B serves the keyboard controller */
+#define	NR_PTYS		   4	/* # pseudo terminals (0 to 64) */
+#else
 #define NR_CONS            4	/* # system consoles (1 to 8) */
 #define	NR_RS_LINES	   4	/* # rs232 terminals (0 to 4) */
 #define	NR_PTYS		   32	/* # pseudo terminals (0 to 64) */
+#endif
 
 /*===========================================================================*
  *	There are no user-settable parameters after this line		     *

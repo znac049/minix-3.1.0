@@ -2,7 +2,7 @@
 HOSTCC  ?= cc
 CFLAGS  ?= -O2 -Wall -Wextra -std=c99 -D_POSIX_C_SOURCE=200809L
 
-TOOLS = elf2aout mkimage imginfo
+TOOLS = elf2aout mkimage imginfo mkfs68
 
 all: $(TOOLS)
 

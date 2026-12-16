@@ -1,0 +1,2 @@
+# /etc/rc - run by init at startup, with output to /dev/log
+/bin/printf "Minix 3.1.0 on the SBC3: root file system from the boot image\n" >/dev/console

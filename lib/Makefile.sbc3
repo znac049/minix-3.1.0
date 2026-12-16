@@ -1,0 +1,81 @@
+# Makefile for the SBC3 (68030) libraries, built on a host with gcc.
+#   make -f Makefile.sbc3
+# Results in obj68030/: crtso.o, libc.a, libsys.a, libsysutil.a,
+# libtimers.a. The PC libraries are still built by Makefile, with ACK.
+
+CROSS	?= m68k-linux-gnu-
+CC	= $(CROSS)gcc
+AR	= $(CROSS)ar
+
+DEFS	= -D_MINIX_MACHINE=_MACHINE_SBC3 -D_EM_WSIZE=4 -D_EM_PSIZE=4 -D_EM_LSIZE=4 \
+	  -D_MINIX -D_POSIX_SOURCE
+INCS	= -nostdinc -I../include
+CFLAGS	= -m68030 -msoft-float -ffreestanding -fno-builtin -fno-strict-aliasing \
+	  -std=gnu89 -O2 -w -MMD -MP $(DEFS) $(INCS)
+ASFLAGS	= -m68030 -D__ASSEMBLER__ $(DEFS) $(INCS)
+
+O	= obj68030
+
+# libc: the same directories as the PC's, less the ACK-only ones (rts, the
+# i386 assembler), plus lib/m68k for the machine-dependent parts. Not
+# posix/_sigsetjmp.c: for gcc, <setjmp.h> makes siglongjmp longjmp itself.
+LIBC_DIRS = ansi posix other stdio math regex
+LIBC_SRCS = $(foreach d,$(LIBC_DIRS),$(wildcard $(d)/*.c))
+LIBC_SRCS := $(filter-out regex/engine.c other/v8regerror.c posix/_sigsetjmp.c,$(LIBC_SRCS)) \
+	     fphook/fltpr.c fphook/strtod.c
+LIBC_OBJS = $(patsubst %.c,$(O)/%.o,$(LIBC_SRCS)) $(O)/m68k/int64.o \
+	    $(patsubst syscall/%.s,$(O)/syscall/%.o,$(wildcard syscall/*.s)) \
+	    $(O)/m68k/rts/_ipc.o $(O)/m68k/rts/__sigreturn.o \
+	    $(O)/m68k/rts/brksize.o $(O)/m68k/rts/setjmp.o
+
+LIBSYS_OBJS	= $(patsubst %.c,$(O)/%.o,$(wildcard syslib/*.c))
+LIBSYSUTIL_OBJS	= $(patsubst %.c,$(O)/%.o,$(wildcard sysutil/*.c))
+LIBTIMERS_OBJS	= $(patsubst %.c,$(O)/%.o,$(wildcard timers/*.c))
+
+all: $(O)/crtso.o $(O)/libc.a $(O)/libsys.a $(O)/libsysutil.a $(O)/libtimers.a
+
+$(O)/libc.a: $(LIBC_OBJS)
+	rm -f $@; $(AR) rcs $@ $^
+$(O)/libsys.a: $(LIBSYS_OBJS)
+	rm -f $@; $(AR) rcs $@ $^
+$(O)/libsysutil.a: $(LIBSYSUTIL_OBJS)
+	rm -f $@; $(AR) rcs $@ $^
+$(O)/libtimers.a: $(LIBTIMERS_OBJS)
+	rm -f $@; $(AR) rcs $@ $^
+
+$(O)/crtso.o: m68k/rts/crtso.S
+	@mkdir -p $(dir $@)
+	$(CC) $(ASFLAGS) -c -o $@ $<
+
+# other/fslib.c and fsversion.c use FS's headers
+$(O)/other/fslib.o $(O)/other/fsversion.o: CFLAGS += -I../servers
+
+$(O)/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(O)/m68k/%.o: m68k/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(O)/m68k/%.o: m68k/%.S
+	@mkdir -p $(dir $@)
+	$(CC) $(ASFLAGS) -c -o $@ $<
+
+# The system call entry points: each syscall/name.s is an ACK stub that
+# makes a public name jump to the library's internal one (fork -> _fork).
+# Turn it into the same thing for gas: ACK's symbols have an extra
+# leading underscore.
+$(O)/syscall/%.o: syscall/%.s
+	@mkdir -p $(dir $@)
+	awk '/\.define/ { n = $$2 } /jmp/ { t = $$2 } \
+	     END { sub(/^_/, "", n); sub(/^_/, "", t); \
+	           printf "\t.text\n\t.globl\t%s\n%s:\n\tjmp\t%s\n", n, n, t }' $< | \
+	    $(CC) $(ASFLAGS) -x assembler -c -o $@ -
+
+clean:
+	rm -rf $(O)
+
+.PHONY: all clean
+
+-include $(shell find $(O) -name '*.d' 2>/dev/null)

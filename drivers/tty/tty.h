@@ -143,7 +143,16 @@ _PROTOTYPE( int select_retry, (struct tty *tp)				);
 _PROTOTYPE( void rs_init, (struct tty *tp)				);
 _PROTOTYPE( void rs_interrupt, (message *m)				);
 
-#if (CHIP == INTEL)
+#if (MACHINE == SBC3)
+/* The SBC3's console is a serial line on the 68681 DUART (sbc3cons.c),
+ * which provides the console.c and keyboard.c entry points below. Its
+ * interrupt plays the part of the keyboard's.
+ */
+#define KEYBOARD_IRQ	1		/* DUART_IRQ in kernel/sbc3hw.h */
+extern int irq_hook_id;
+#endif
+
+#if (CHIP == INTEL) || (MACHINE == SBC3)
 /* console.c */
 _PROTOTYPE( void kputc, (int c)						);
 _PROTOTYPE( void cons_stop, (void)					);
@@ -168,9 +177,11 @@ _PROTOTYPE( void pty_init, (struct tty *tp)				);
 _PROTOTYPE( void select_retry_pty, (struct tty *tp)			);
 _PROTOTYPE( int pty_status, (message *m_ptr)				);
 
+#endif /* (CHIP == INTEL) || (MACHINE == SBC3) */
+
+#if (CHIP == INTEL)
 /* vidcopy.s */
 _PROTOTYPE( void vid_vid_copy, (unsigned src, unsigned dst, unsigned count));
 _PROTOTYPE( void mem_vid_copy, (u16_t *src, unsigned dst, unsigned count));
-
 #endif /* (CHIP == INTEL) */
 

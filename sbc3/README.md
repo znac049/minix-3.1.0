@@ -143,9 +143,55 @@ privileges. pm runs the tests and prints `ok` or `FAIL` for each, then
 shuts Minix down. Two kernel messages are expected along the way: init's
 refused send to tty (`sys_call: ipc mask denied`), and rs's bus error.
 
+## Stage 3: Minix itself
+
+The real servers and drivers, the C library, and a root file system with
+a shell, built with gcc into one boot image.
+
+| Where | What |
+|---|---|
+| `lib/Makefile.sbc3` | libc, libsys, libsysutil, libtimers and crtso.o, in `lib/obj68030` |
+| `lib/m68k/rts/` | `crtso.S` (start-off), `setjmp.S`, `__sigreturn.S`, `brksize.S`, `_ipc.S` |
+| `lib/m68k/int64.c` | the 64-bit `u64_t` helpers, in C |
+| `drivers/tty/sbc3cons.c` | the console: DUART channel A, interrupt-driven input, polled output |
+| `sbc3/tools/mkfs68.c` | makes a big-endian V3 file system from a list of files (`-L`: little-endian, to check with `fsck.minix`) |
+| `sbc3/build/` | builds everything into `minix.img` |
+
+### Building
+
+```
+make -C sbc3/build            # sbc3/build/minix.img (kernel and libraries too)
+make -C sbc3/build info       # where minixboot will load it
+```
+
+Copy `minix.img` and the new `minixboot` to the CF card and run
+`minixboot /cf0a/boot/minix.img`. You should get the Minix banner, PM's
+process table and memory size, then a `#` prompt from the shell on the
+console. `halt` stops it.
+
+### How it fits together
+
+- **Boot image**: kernel, pm, fs, rs, tty, memory, log, driver, init (the
+  order of `kernel/table.c`), then the root file system as one more module
+  with the A_IMG flag (`mkimage ... boot=img:root.img`). The kernel makes it
+  `/dev/boot` (`ENABLE_BOOTDEV`, now on for the SBC3), and minixboot passes
+  `rootdev=260` (major 1, minor 4), so FS mounts it as the root directly.
+  It's writable, but changes are lost at the next boot.
+- **Root file system** (`sbc3/build/root.proto`): `/bin` with the old Minix
+  shell (`commands/sh`; ash needs generator programs run on the build host,
+  which can come later) and two dozen commands, `/dev`, `/etc/rc` and
+  `/etc/ttytab` (init runs `sh` on the console). 4 KB blocks.
+- **Console**: tty's console is DUART channel A. The kernel owns the DUART's
+  interrupt mask register (tty's writes to it are remembered and applied
+  when the IRQ is enabled), so it can mask the line until tty has read the
+  receive FIFO. The kernel stops copying its messages to the console once
+  tty first fetches them.
+- **Memory driver**: copies physically (`sys_physcopy`) instead of through
+  x86 segments.
+- **Programs** are linked at virtual 0 with `sbc3/build/prog.ld`, and given
+  64 KB (servers) or 128 KB (commands) of stack and heap.
+
 ## Next stages
 
-3. Port the C library and the real servers: PM, FS, RS, init, a 68681 TTY
-   driver and the memory driver (RAM disk root), then a shell.
-4. `at_wini` for the CF interface (IC15 gives /CS1 and INTRQ), the commands,
-   a DS1307 driver for `readclock`. Caches on.
+4. `at_wini` for the CF interface (IC15 gives /CS1 and INTRQ) and a root on
+   the card; ash; more commands; a DS1307 driver for `readclock`. Caches on.

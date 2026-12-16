@@ -157,6 +157,7 @@ _PROTOTYPE( void rm_irq_handler, (irq_hook_t *hook)			);
 _PROTOTYPE( void enable_irq, (irq_hook_t *hook)				);
 _PROTOTYPE( int disable_irq, (irq_hook_t *hook)				);
 _PROTOTYPE( void irq_dispatch, (unsigned vec_nr)			);
+_PROTOTYPE( void duart_set_imr, (unsigned value)			);
 
 /* klib68030.S */
 _PROTOTYPE( void intr_disable, (void)					);

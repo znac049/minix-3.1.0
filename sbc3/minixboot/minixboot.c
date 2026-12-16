@@ -21,6 +21,8 @@
  *     kernel, and PM takes the kernel and each module out of the first chunk)
  *   processor=68030  board=sbc3  image=<image path>
  *   cpuclock=<kHz>       (if the monitor can report it)
+ * and if the image ends with a root file system image (mkimage's img:),
+ *   rootdev=260  ramimagedev=260  ramsize=0   (/dev/boot: major 1, minor 4)
  * Each name=value on the command line is added, or replaces the default of
  * the same name.
  */
@@ -384,6 +386,22 @@ int main(int argc, char *argv[]) {
         printf("The image needs $%x-$%x, more than bank 0 has\n", SBC3_KERNEL_BASE, hi);
         close(fd);
         return 4;
+    }
+
+    // A root file system image at the end: FS mounts it as /dev/boot
+    if (modules[nmods - 1].hdr.a_flags & SBC3_A_IMG) {
+        int i, given = 0;
+
+        for (i = 0; i < num_params; i++) {
+            if (params[i].name_len == 7 && strncmp(params[i].name, "rootdev", 7) == 0) {
+                given = 1;
+            }
+        }
+        if (!given) {
+            set_param("rootdev=260");
+            set_param("ramimagedev=260");
+            set_param("ramsize=0");
+        }
     }
 
     printf("   load      text      data       bss     total  name\n");

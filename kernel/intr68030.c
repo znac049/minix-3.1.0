@@ -25,12 +25,20 @@
 #if (CHIP == M68000)
 
 FORWARD _PROTOTYPE( void clock_mask, (int masked) );
+FORWARD _PROTOTYPE( void duart_mask, (int masked) );
 FORWARD _PROTOTYPE( void mask_irq, (int irq, int masked) );
 
 /* Mask functions, by IRQ. NULL for lines that can't be masked (yet). */
 PRIVATE void (*irq_mask[NR_IRQ_VECTORS])(int masked) = {
   clock_mask,				/* CLOCK_IRQ: PI/T timer */
+  duart_mask,				/* DUART_IRQ: 68681 */
 };
+
+/* The 68681's interrupt mask register, as its driver last set it. The
+ * register itself holds this while the IRQ is enabled, and 0 while it is
+ * masked. (Its driver writes it with sys_outb(); see do_devio.)
+ */
+PRIVATE unsigned duart_imr;
 
 PRIVATE unsigned irq_masked;		/* bit per IRQ: masked at the device */
 PRIVATE unsigned unmaskable_warned;	/* warned about lines we can't mask */
@@ -48,7 +56,6 @@ int mine;
   int irq;
 
   for (irq = 0; irq < NR_IRQ_VECTORS; irq++) mask_irq(irq, TRUE);
-  io_write(DUART_IMR, DIO_BYTE, 0);	/* the DUART's, too, until a driver */
 }
 
 /*===========================================================================*
@@ -205,6 +212,29 @@ int masked;
 	unmaskable_warned |= 1 << irq;
 	kprintf("IRQ %d has no mask function: it can't be disabled\n", irq);
   }
+}
+
+/*===========================================================================*
+ *				duart_mask, duart_set_imr		     *
+ *===========================================================================*/
+PRIVATE void duart_mask(masked)
+int masked;
+{
+/* The DUART: its interrupt mask register enables or disables everything. */
+  io_write(DUART_IMR, DIO_BYTE, masked ? 0 : duart_imr);
+}
+
+PUBLIC void duart_set_imr(value)
+unsigned value;
+{
+/* The DUART's driver has written its interrupt mask register: remember the
+ * value, and only let it through if the IRQ is enabled.
+ */
+  unsigned sr = intr_save();
+
+  duart_imr = value & 0xFF;
+  if (! (irq_masked & (1 << DUART_IRQ))) io_write(DUART_IMR, DIO_BYTE, duart_imr);
+  intr_restore(sr);
 }
 
 /*===========================================================================*

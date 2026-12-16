@@ -101,6 +101,9 @@ register message *m_ptr;	/* pointer to request message */
     	break;
     }
     case GET_KMESSAGES: {
+#if (MACHINE == SBC3)
+        sbc3_tty_kmess = 1;		/* TTY prints them from now on */
+#endif
         length = sizeof(struct kmessages);
         src_phys = vir2phys(&kmess);
         break;

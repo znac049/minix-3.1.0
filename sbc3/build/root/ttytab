@@ -1,0 +1,4 @@
+# /etc/ttytab - terminals init starts a program on
+#
+# name		type	program		init
+console		-	sh

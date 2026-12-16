@@ -248,6 +248,9 @@ vir_bytes *pc;			/* program entry point (initial PC) */
 #if (CHIP == INTEL && _WORD_SIZE == 4)
   if (hdr.a_cpu != A_I80386) return(ENOEXEC);
 #endif
+#if (CHIP == M68000)
+  if (hdr.a_cpu != A_M68K) return(ENOEXEC);
+#endif
   if ((hdr.a_flags & ~(A_NSYM | A_EXEC | A_SEP)) != 0) return(ENOEXEC);
 
   *ft = ( (hdr.a_flags & A_SEP) ? SEPARATE : 0);    /* separate I & D or not */

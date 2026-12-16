@@ -143,6 +143,15 @@ unsigned nr_req;		/* length of request vector */
 	case BOOT_DEV:
 	    if (position >= dv_size) return(OK); 	/* check for EOF */
 	    if (position + count > dv_size) count = dv_size - position;
+#if (CHIP == M68000)
+	    /* No segments: copy to and from physical memory. */
+	    mem_phys = cv64ul(dv->dv_base) + position;
+	    if (opcode == DEV_GATHER) {
+	        sys_physcopy(NONE, PHYS_SEG, mem_phys, proc_nr, D, user_vir, count);
+	    } else {
+	        sys_physcopy(proc_nr, D, user_vir, NONE, PHYS_SEG, mem_phys, count);
+	    }
+#else
 	    seg = m_seg[m_device];
 
 	    if (opcode == DEV_GATHER) {			/* copy actual data */
@@ -150,6 +159,7 @@ unsigned nr_req;		/* length of request vector */
 	    } else {
 	        sys_vircopy(proc_nr,D,user_vir, SELF,seg,position, count);
 	    }
+#endif
 	    break;
 
 	/* Physical copying. Only used to access entire memory. */
@@ -227,15 +237,17 @@ PRIVATE void m_init()
   /* Install remote segment for /dev/kmem memory. */
   m_geom[KMEM_DEV].dv_base = cvul64(kinfo.kmem_base);
   m_geom[KMEM_DEV].dv_size = cvul64(kinfo.kmem_size);
+#if (CHIP != M68000)		/* the 68000 copies physically: no segments */
   if (OK != (s=sys_segctl(&m_seg[KMEM_DEV], (u16_t *) &s, (vir_bytes *) &s, 
   		kinfo.kmem_base, kinfo.kmem_size))) {
       panic("MEM","Couldn't install remote segment.",s);
   }
+#endif
 
   /* Install remote segment for /dev/boot memory, if enabled. */
   m_geom[BOOT_DEV].dv_base = cvul64(kinfo.bootdev_base);
   m_geom[BOOT_DEV].dv_size = cvul64(kinfo.bootdev_size);
-  if (kinfo.bootdev_base > 0) {
+  if (kinfo.bootdev_base > 0 && CHIP != M68000) {
       if (OK != (s=sys_segctl(&m_seg[BOOT_DEV], (u16_t *) &s, (vir_bytes *) &s, 
               kinfo.bootdev_base, kinfo.bootdev_size))) {
           panic("MEM","Couldn't install remote segment.",s);
@@ -263,7 +275,7 @@ PRIVATE void m_init()
   }
 #else /* !(CHIP == INTEL) */
 #if (CHIP == M68000)
-  m_geom[MEM_DEV].dv_size = cvul64(MEM_BYTES);
+  m_geom[MEM_DEV].dv_size = cvul64(0xFFFFFFFF);	/* all of it */
 #else /* !(CHIP == M68000) */
 #error /* memory limit not set up */
 #endif /* !(CHIP == M68000) */
@@ -304,10 +316,12 @@ message *m_ptr;				/* pointer to control message */
 	dv->dv_base = cvul64(ramdev_base);
 	dv->dv_size = cvul64(ramdev_size);
 
+#if (CHIP != M68000)
   	if (OK != (s=sys_segctl(&m_seg[RAM_DEV], (u16_t *) &s, (vir_bytes *) &s, 
   		ramdev_base, ramdev_size))) {
       		panic("MEM","Couldn't install remote segment.",s);
   	}
+#endif
 	break;
     }
 

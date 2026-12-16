@@ -8,3 +8,6 @@ stub/*.img
 minixboot/obj/
 test2/obj/
 test2/*.img
+build/obj/
+build/*.img
+tools/mkfs68
