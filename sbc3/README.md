@@ -341,3 +341,34 @@ line out of `/etc/ttytab`.
   new in `include/termios.h` (stty already knew it).
 - **Modem lines**: RTS (OP1) stays asserted; there's no carrier detect, so
   the line always acts as `CLOCAL`.
+
+### The keyboard and the screen
+
+With the keyboard controller on SER2 (an ATmega328 running KEMOJO's IKBD
+firmware) and an ACRTC-3 video card, the board is a computer in its own
+right, as in the monitor. minixboot passes what the monitor found:
+`ikbd=1` (its `BIOS_KEYS` call works) and `acrtc=1` (it made `//con`). TTY
+then reads the ACRTC MODE jumper (input port IP5):
+
+| Keyboard controller | ACRTC-3 | ACRTC MODE | Console | tty00 |
+|---|---|---|---|---|
+| no | either | either | SER1 | SER2, a serial line |
+| yes | yes | fitted | keyboard and screen | SER1 |
+| yes | yes | open | SER1 | keyboard and screen |
+| yes | no | either | SER1 | (none) |
+
+- **Keyboard** (`drivers/tty/sbc3kbd.c`, from the monitor's `ikbd.c`):
+  SER2 at 9600 baud, mouse and joysticks off. Scan codes become what a
+  VT100 sends: ASCII, cursor keys, Home/End, Page Up/Down, Insert/Delete,
+  F1-F12. UK layout, or US with the boot parameter `keyboard=us`.
+  Ctrl-Alt-Delete asks init to reboot, as on the PC.
+- **Screen** (`drivers/tty/sbc3scr.c`, from the monitor's `acrtc_term.c`):
+  80 x 30 in the MegaMono 8 x 16 font (`sbc3font.c`, SIL Open Font
+  License in `sbc3font-OFL.txt`), 16 colours, ANSI/VT100 escape sequences,
+  scrolling by moving the start address. The window size is set to
+  80 x 30. Minix uses the card as the monitor left it.
+- **The registers** are written directly: the kernel maps the ACRTC's and
+  the RAMDAC's pages into TTY, cache inhibited, at `SBC3_TTY_ACRTC` and
+  `SBC3_TTY_RAMDAC` (`kernel/sbc3hw.h`); a kernel call per FIFO word would
+  be too slow. `map_pages()` takes `MAP_CI` for that.
+- Kernel messages before TTY starts, and during shutdown, still go to SER1.

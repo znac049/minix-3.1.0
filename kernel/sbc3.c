@@ -77,6 +77,11 @@
 #define MMU_USED	0x08		/* U: preset, so the MMU needn't */
 #define MMU_MODIFIED	0x10		/* M: write it back */
 #define MMU_WP		0x04		/* write protected */
+#define MMU_CI		0x40		/* cache inhibited */
+
+/* map_pages() flags */
+#define MAP_WP		1		/* write protect */
+#define MAP_CI		2		/* cache inhibit: device registers */
 
 #define MMU_ROOT_ENTRIES 16		/* 16 MB of virtual space per process */
 #define MMU_PTAB_ENTRIES 256		/* pages per level B table (1 MB) */
@@ -235,7 +240,7 @@ struct proc *rp;
 vir_clicks vir;			/* first virtual page */
 phys_clicks phys;		/* first physical page */
 vir_clicks len;			/* number of pages (may be 0) */
-int wp;				/* write protect them? */
+int wp;				/* MAP_WP (or TRUE), MAP_CI */
 int *top;			/* highest level A index used so far */
 {
 /* Map 'len' pages from 'vir' to 'phys' in the process's tables, allocating
@@ -261,7 +266,8 @@ int *top;			/* highest level A index used so far */
 	}
 	tab = (unsigned long *) (root[a] & ~0xFUL);
 	tab[b] = ((phys_bytes) phys << CLICK_SHIFT) | MMU_USED | MMU_MODIFIED
-		| (wp ? MMU_WP : 0) | MMU_DT_PAGE;
+		| ((wp & MAP_WP) ? MMU_WP : 0) | ((wp & MAP_CI) ? MMU_CI : 0)
+		| MMU_DT_PAGE;
 	if (a > *top) *top = a;
   }
   return(OK);
@@ -304,6 +310,17 @@ register struct proc *rp;
 							FALSE, &top) != OK) {
 	top = -1;
   }
+  /* TTY drives the ACRTC-3's screen directly: its registers and the
+   * RAMDAC's, cache inhibited (a page each, at the same place whether or not
+   * the card is there: TTY only touches them if minixboot found it).
+   */
+  if (top >= 0 && proc_nr(rp) == TTY_PROC_NR &&
+      (map_pages(rp, (vir_clicks) (SBC3_TTY_ACRTC >> CLICK_SHIFT),
+		(phys_clicks) (ACRTC_PHYS >> CLICK_SHIFT), 1, MAP_CI, &top) != OK ||
+       map_pages(rp, (vir_clicks) (SBC3_TTY_RAMDAC >> CLICK_SHIFT),
+		(phys_clicks) (RAMDAC_PHYS >> CLICK_SHIFT), 1, MAP_CI, &top) != OK))
+	top = -1;
+
   if (top < 0) {
 	kprintf("alloc_segments: no room to map process %d (%s)\n",
 		proc_nr(rp), rp->p_name);

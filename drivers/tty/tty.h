@@ -171,8 +171,28 @@ _PROTOTYPE( void do_panic_dumps, (message *m)				);
 _PROTOTYPE( void do_fkey_ctl, (message *m)				);
 _PROTOTYPE( void kbd_interrupt, (message *m)				);
 #if (MACHINE == SBC3)
+/* sbc3cons.c: which terminal has which device */
+#define SBC3_DEV_SER1	0	/* DUART channel A */
+#define SBC3_DEV_SER2	1	/* DUART channel B, a serial line */
+#define SBC3_DEV_SCREEN	2	/* the keyboard (on SER2) and the ACRTC-3 */
+#define SBC3_DEV_NONE	3
+extern int sbc3_tty00_dev, sbc3_ikbd;
 _PROTOTYPE( void duart_imr_bits, (unsigned set, unsigned clear)		);
+_PROTOTYPE( void sbc3_attach, (struct tty *tp, int dev)			);
+_PROTOTYPE( void kbd_put, (int c)					);
+/* sbc3ser.c */
 _PROTOTYPE( void rs_service, (void)					);
+_PROTOTYPE( void rs_putc_raw, (int c)					);
+/* sbc3kbd.c */
+_PROTOTYPE( void kbd_layout_init, (void)				);
+_PROTOTYPE( void ikbd_quieten, (void)					);
+_PROTOTYPE( void ikbd_rx, (int b)					);
+/* sbc3scr.c: the screen */
+#define SCR_COLS	80
+#define SCR_ROWS	30
+_PROTOTYPE( void scr_start, (void)					);
+_PROTOTYPE( void scr_putc, (int c)					);
+_PROTOTYPE( void scr_idle, (void)					);
 #endif
 
 /* pty.c */

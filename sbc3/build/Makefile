@@ -50,7 +50,8 @@ fs_SRCS	= $(addprefix $(TOP)/servers/fs/,main.c open.c read.c write.c pipe.c \
 fs_LIBS	= -lsys -lsysutil -ltimers
 rs_SRCS	= $(addprefix $(TOP)/servers/rs/,rs.c manager.c)
 rs_LIBS	= -lsys -lsysutil
-tty_SRCS = $(addprefix $(TOP)/drivers/tty/,tty.c sbc3cons.c sbc3ser.c pty.c)
+tty_SRCS = $(addprefix $(TOP)/drivers/tty/,tty.c sbc3cons.c sbc3ser.c sbc3kbd.c \
+	   sbc3scr.c sbc3font.c pty.c)
 tty_LIBS = -lsys -lsysutil -ltimers
 memory_SRCS = $(TOP)/drivers/memory/memory.c $(TOP)/drivers/libdriver/driver.c
 memory_LIBS = -lsys -lsysutil

@@ -37,6 +37,16 @@
 #define DUART_IMR_RXRDYA 0x02
 #define DUART_IMR_TXRDYB 0x10
 #define DUART_IMR_RXRDYB 0x20
+#define DUART_IP_ACRTC_MODE 0x20	/* IP5: low when the jumper is fitted */
+
+/* The ACRTC-3 video card. The kernel maps its two pages into TTY, cache
+ * inhibited, at SBC3_TTY_ACRTC and SBC3_TTY_RAMDAC (sbc3.c), so TTY can
+ * drive the screen directly.
+ */
+#define ACRTC_PHYS	0xAA0000L	/* HD63484: address/status, data */
+#define RAMDAC_PHYS	0xA90000L	/* KDA0476 palette */
+#define SBC3_TTY_ACRTC	0x00E00000L
+#define SBC3_TTY_RAMDAC	0x00E01000L
 
 /* 68230 PI/T timer, clocked at 10 MHz, counting at 10 MHz / 32 */
 #define PIT_BASE	0xAF0001L

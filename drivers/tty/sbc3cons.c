@@ -15,6 +15,16 @@
  * The DUART's one interrupt line also serves channel B, /dev/tty00
  * (sbc3ser.c): kbd_interrupt() calls rs_service() for it, and the mask both
  * channels want is kept here (duart_imr_bits).
+ *
+ * The keyboard and the screen. If the keyboard controller is on SER2
+ * (sbc3kbd.c; minixboot passes ikbd=1) and there's an ACRTC-3 video card
+ * (sbc3scr.c; acrtc=1), they make a terminal, as in the board's monitor:
+ * with the card's ACRTC MODE jumper fitted (input port IP5) it's the
+ * console, and SER1 is tty00; with it open, the console stays on SER1 and
+ * the keyboard and screen are tty00. Either way, the terminals here (the
+ * console, and tty00 unless it's a plain serial line on SER2) write
+ * synchronously, to SER1 or the screen, and read from a buffer filled by
+ * the interrupt handler: SER1's characters, or the keyboard's.
  */
 
 #include "../drivers.h"
@@ -40,16 +50,26 @@
 PUBLIC int irq_hook_id = -1;		/* id of the DUART's interrupt hook */
 PRIVATE unsigned duart_imr;		/* the interrupt mask we want */
 
-PRIVATE char ibuf[KB_IN_BYTES];		/* characters received */
-PRIVATE char *ihead = ibuf;		/* next free spot */
-PRIVATE char *itail = ibuf;		/* next to give to TTY */
-PRIVATE int icount;			/* # characters in ibuf */
+/* Characters received: from SER1, and from the keyboard */
+typedef struct {
+  char buf[KB_IN_BYTES];
+  int head, tail, count;
+} inbuf_t;
+PRIVATE inbuf_t in_ser1, in_kbd;
+
+/* Which terminal has which device (sbc3_config) */
+PUBLIC int sbc3_tty00_dev = SBC3_DEV_SER2;	/* tty00's device */
+PUBLIC int sbc3_ikbd;			/* SER2 is the keyboard controller */
+PRIVATE tty_t *ser1_tty;		/* the terminal on SER1, if any */
+PRIVATE tty_t *screen_tty;		/* the keyboard and screen, if any */
 
 FORWARD _PROTOTYPE( void putk, (int c)					);
 FORWARD _PROTOTYPE( void duart_putc, (int c)				);
 FORWARD _PROTOTYPE( int cons_write, (tty_t *tp, int try)		);
 FORWARD _PROTOTYPE( void cons_echo, (tty_t *tp, int c)			);
 FORWARD _PROTOTYPE( int kb_read, (tty_t *tp, int try)			);
+FORWARD _PROTOTYPE( void in_put, (inbuf_t *ib, tty_t *tp, int c)	);
+FORWARD _PROTOTYPE( void sbc3_config, (void)				);
 FORWARD _PROTOTYPE( void out_char, (tty_t *tp, int c)			);
 
 /*===========================================================================*
@@ -68,6 +88,18 @@ int c;
 }
 
 /*===========================================================================*
+ *				sink					     *
+ *===========================================================================*/
+PRIVATE void sink(tp, c)
+tty_t *tp;
+int c;
+{
+/* A character for a terminal's device: the screen, or SER1. */
+  if (tp == screen_tty) scr_putc(c);
+  else duart_putc(c);
+}
+
+/*===========================================================================*
  *				out_char				     *
  *===========================================================================*/
 PRIVATE void out_char(tp, c)
@@ -82,17 +114,17 @@ int c;
 
   if (oflag & OPOST) {
 	if (c == '\n' && (oflag & ONLCR)) {
-		duart_putc('\r');
+		sink(tp, '\r');
 		tp->tty_position = 0;
 	} else if (c == '\t' && (oflag & XTABS)) {
 		do {
-			duart_putc(' ');
+			sink(tp, ' ');
 			tp->tty_position++;
 		} while (tp->tty_position & TAB_MASK);
 		return;
 	}
   }
-  duart_putc(c);
+  sink(tp, c);
   switch (c) {
   case '\r':
   case '\n': tp->tty_position = 0; break;
@@ -134,6 +166,7 @@ int try;
 							tp->tty_outcum);
 	tp->tty_outcum = 0;
   }
+  if (tp == screen_tty) scr_idle();		/* show the cursor */
   return 0;
 }
 
@@ -145,6 +178,53 @@ tty_t *tp;
 int c;
 {
   out_char(tp, c);
+  if (tp == screen_tty) scr_idle();
+}
+
+/*===========================================================================*
+ *				sbc3_config				     *
+ *===========================================================================*/
+PRIVATE void sbc3_config()
+{
+/* Which terminal gets which device: see the top of the file. */
+  char value[8];
+  unsigned long ip;
+  int acrtc, jumper;
+
+  sbc3_ikbd = env_get_param("ikbd", value, sizeof(value)) == OK
+							&& value[0] == '1';
+  acrtc = env_get_param("acrtc", value, sizeof(value)) == OK
+							&& value[0] == '1';
+  jumper = sys_inb(DUART_IP, &ip) == OK && !(ip & DUART_IP_ACRTC_MODE);
+
+  if (sbc3_ikbd && acrtc) {
+	sbc3_tty00_dev = jumper ? SBC3_DEV_SER1 : SBC3_DEV_SCREEN;
+  } else if (sbc3_ikbd) {
+	sbc3_tty00_dev = SBC3_DEV_NONE;		/* a keyboard, but no screen */
+  } else {
+	sbc3_tty00_dev = SBC3_DEV_SER2;
+  }
+}
+
+/*===========================================================================*
+ *				sbc3_attach				     *
+ *===========================================================================*/
+PUBLIC void sbc3_attach(tp, dev)
+tty_t *tp;
+int dev;			/* SBC3_DEV_SER1 or SBC3_DEV_SCREEN */
+{
+/* Give a terminal SER1, or the keyboard and screen. */
+  tp->tty_devwrite = cons_write;
+  tp->tty_echo = cons_echo;
+  tp->tty_devread = kb_read;
+  if (dev == SBC3_DEV_SCREEN) {
+	screen_tty = tp;
+	tp->tty_winsize.ws_row = SCR_ROWS;
+	tp->tty_winsize.ws_col = SCR_COLS;
+	scr_start();
+  } else {
+	ser1_tty = tp;
+  }
 }
 
 /*===========================================================================*
@@ -153,11 +233,11 @@ int c;
 PUBLIC void scr_init(tp)
 tty_t *tp;
 {
-/* Initialize the console. Only one: the DUART's channel A. */
+/* Initialize the console: SER1, or the keyboard and screen. */
   if (tp != &tty_table[0]) return;
-  tp->tty_devwrite = cons_write;
-  tp->tty_echo = cons_echo;
-  kb_init(tp);
+  sbc3_config();
+  sbc3_attach(tp, sbc3_tty00_dev == SBC3_DEV_SER1 ? SBC3_DEV_SCREEN
+							: SBC3_DEV_SER1);
 }
 
 /*===========================================================================*
@@ -255,24 +335,41 @@ message *m_ptr;
  * let it interrupt again.
  */
   unsigned long sr, c;
-  tty_t *tp = &tty_table[0];
 
   while (sys_inb(DUART_SRA, &sr) == OK && (sr & SR_RXRDY)) {
 	sys_inb(DUART_RBA, &c);
-	if (icount < KB_IN_BYTES) {
-		*ihead++ = c;
-		if (ihead == ibuf + KB_IN_BYTES) ihead = ibuf;
-		icount++;
-	}
-  }
-  if (icount > 0) {
-	tp->tty_events = 1;
-	if (tp->tty_select_ops & SEL_RD) select_retry(tp);
+	in_put(&in_ser1, ser1_tty, c);
   }
 #if NR_RS_LINES > 0
   rs_service();				/* and channel B */
 #endif
   sys_irqenable(&irq_hook_id);
+}
+
+/*===========================================================================*
+ *				in_put, kbd_put				     *
+ *===========================================================================*/
+PRIVATE void in_put(ib, tp, c)
+inbuf_t *ib;
+tty_t *tp;			/* the terminal it's for (NULL: none) */
+int c;
+{
+/* A character received, for a terminal. */
+  if (tp == NULL) return;
+  if (ib->count < KB_IN_BYTES) {
+	ib->buf[ib->head] = c;
+	ib->head = (ib->head + 1) % KB_IN_BYTES;
+	ib->count++;
+  }
+  tp->tty_events = 1;
+  if (tp->tty_select_ops & SEL_RD) select_retry(tp);
+}
+
+PUBLIC void kbd_put(c)
+int c;
+{
+/* A character typed on the keyboard (sbc3kbd.c). */
+  in_put(&in_kbd, screen_tty, c);
 }
 
 /*===========================================================================*
@@ -300,15 +397,16 @@ PRIVATE int kb_read(tp, try)
 tty_t *tp;
 int try;
 {
-/* Give TTY the characters received. */
+/* Give TTY the characters received for it. */
+  inbuf_t *ib = (tp == screen_tty) ? &in_kbd : &in_ser1;
   char c;
 
-  if (try) return icount > 0;
+  if (try) return ib->count > 0;
 
-  while (icount > 0) {
-	c = *itail++;
-	if (itail == ibuf + KB_IN_BYTES) itail = ibuf;
-	icount--;
+  while (ib->count > 0) {
+	c = ib->buf[ib->tail];
+	ib->tail = (ib->tail + 1) % KB_IN_BYTES;
+	ib->count--;
 	(void) in_process(tp, &c, 1);
   }
   return 1;

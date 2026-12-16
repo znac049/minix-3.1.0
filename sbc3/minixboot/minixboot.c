@@ -22,6 +22,10 @@
  *   processor=68030  board=sbc3  image=<image path>
  *   cpuclock=<kHz>       (if the monitor can report it)
  *   boottime=<seconds since 1970>  (from the monitor's RTC, if it has one)
+ *   ikbd=0|1   whether the monitor found the keyboard controller on SER2
+ *              (BIOS_KEYS fails with ENODEV if it didn't)
+ *   acrtc=0|1  whether it found the ACRTC-3 video card (it makes //con if
+ *              it did)
  * and if the image ends with a root file system image (mkimage's img:),
  *   rootdev=260  ramimagedev=260  ramsize=0   (/dev/boot: major 1, minor 4)
  * and for FS, which maps the boot image's driver process (the CF driver)
@@ -409,6 +413,26 @@ int main(int argc, char *argv[]) {
         }
     }
     set_param(image_param);
+
+    // The keyboard controller and the video card, as the monitor found them
+    if (syscall(BIOS_KEYS, 1, 0, 0) == 0) {        // KEYS_ON: only with the controller
+        syscall(BIOS_KEYS, 0, 0, 0);                // KEYS_OFF
+        set_param("ikbd=1");
+    }
+    else {
+        set_param("ikbd=0");
+    }
+    {
+        int con = open("//con", O_WRONLY);
+
+        if (con >= 0) {
+            close(con);
+            set_param("acrtc=1");
+        }
+        else {
+            set_param("acrtc=0");
+        }
+    }
 
     // The time of day, if the monitor has an RTC with a sensible time in it
     {

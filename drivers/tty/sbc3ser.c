@@ -22,6 +22,10 @@
  *
  * Modem control: RTS (output port OP1) is asserted all the time, and there
  * is no carrier detect, so the line acts as if CLOCAL were always set.
+ *
+ * Unless SER2 is the keyboard controller (sbc3kbd.c; see sbc3cons.c): then
+ * it runs at 9600 baud, what it receives goes to the keyboard decoder, and
+ * tty00 is SER1 or the keyboard and screen, which sbc3cons.c drives.
  */
 
 #include "../drivers.h"
@@ -186,7 +190,6 @@ tty_t *tp;
   unsigned long ch;
 
   if (tp != &tty_table[NR_CONS]) return;	/* only one line */
-  rs.tty = tp;
 
   /* What the monitor did: its chip, its clock, the speeds it set. Both
    * channels start at the same speed; the console's decides ACR bit 7.
@@ -199,6 +202,35 @@ tty_t *tp;
   if (!find_speed(console_baud, &t, &c)) t = 0;
   rs.acr7 = t & 1;
   line_baud = console_baud;
+
+  if (sbc3_ikbd) {
+	/* The keyboard controller: SER2 at 9600 (code 11 in every table,
+	 * or 4800's, 9, if the clock is doubled), no mouse or joysticks.
+	 */
+	t = -2;
+	if (find_speed(9600L, &t, &c)) sys_outb(DUART_CSRB, (c << 4) | c);
+	tickdelay(HZ / 10);			/* let the line settle */
+	while (inb(DUART_SRB) & DUART_SR_RXRDY) sys_inb(DUART_RBB, &ch);
+	sys_outb(DUART_CRB, CR_RESET_ERROR);
+	kbd_layout_init();
+	ikbd_quieten();
+	duart_imr_bits(DUART_IMR_RXRDYB, 0);	/* receive interrupts */
+  }
+
+  switch (sbc3_tty00_dev) {
+  case SBC3_DEV_SER1:
+	printf("Console: keyboard and screen; tty00: SER1\n");
+	sbc3_attach(tp, SBC3_DEV_SER1);
+	return;
+  case SBC3_DEV_SCREEN:
+	printf("Console: SER1; tty00: keyboard and screen\n");
+	sbc3_attach(tp, SBC3_DEV_SCREEN);
+	return;
+  case SBC3_DEV_NONE:
+	printf("tty00: SER2 is the keyboard, but there's no screen for it\n");
+	return;
+  }
+  rs.tty = tp;				/* SER2, a serial line */
 
   /* Tell TTY what the line is: the nearest termios speed. */
   rs.speed = B9600;
@@ -251,6 +283,15 @@ PUBLIC void rs_service()
   unsigned long sr, c;
   tty_t *tp = rs.tty;
 
+  if (sbc3_ikbd) {
+	/* The keyboard controller: its bytes go to the decoder. */
+	while (sys_inb(DUART_SRB, &sr) == OK && (sr & DUART_SR_RXRDY)) {
+		sys_inb(DUART_RBB, &c);
+		if (sr & DUART_SR_ERRORS) sys_outb(DUART_CRB, CR_RESET_ERROR);
+		else ikbd_rx(c);
+	}
+	return;
+  }
   if (tp == NULL) return;
 
   while (sys_inb(DUART_SRB, &sr) == OK && (sr & DUART_SR_RXRDY)) {
@@ -266,6 +307,19 @@ PUBLIC void rs_service()
   if (rs.icount > 0 && (tp->tty_select_ops & SEL_RD)) select_retry(tp);
 
   if (rs.txirq) rs_ostart();
+}
+
+/*===========================================================================*
+ *				rs_putc_raw				     *
+ *===========================================================================*/
+PUBLIC void rs_putc_raw(c)
+int c;
+{
+/* Send a byte on SER2 straight away (to the keyboard controller). */
+  int n;
+
+  for (n = 0; n < 10000 && !(inb(DUART_SRB) & DUART_SR_TXRDY); n++) { }
+  sys_outb(DUART_TBB, c);
 }
 
 /*===========================================================================*
