@@ -194,6 +194,9 @@ irq_hook_t *hook;
 #if (MACHINE == SBC3)
   /* Acknowledge the PI/T's interrupt. */
   sbc3_clock_ack();
+#if SBC3_DEBUG_DUMP || SBC3_WATCHDOG
+  sbc3_debug_poll();			/* a key, or a stall: dump */
+#endif
 #else
   /* Acknowledge the PS/2 clock interrupt. */
   if (machine.ps_mca) outb(PORT_B, inb(PORT_B) | CLOCK_ACK_BIT);

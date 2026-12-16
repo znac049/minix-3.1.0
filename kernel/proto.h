@@ -204,6 +204,7 @@ _PROTOTYPE( void sbc3_clock_ack, (void)					);
 _PROTOTYPE( void sbc3_clock_stop, (void)				);
 _PROTOTYPE( unsigned long sbc3_read_clock, (void)			);
 _PROTOTYPE( void sbc3_shutdown, (int how)				);
+_PROTOTYPE( void sbc3_debug_poll, (void)				);
 #endif /* (CHIP == M68000) */
 
 #endif /* PROTO_H */

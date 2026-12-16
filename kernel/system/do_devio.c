@@ -29,10 +29,14 @@ register message *m_ptr;	/* pointer to request message */
         m_ptr->DIO_TYPE != DIO_LONG) return(EINVAL);
     if (! io_range_ok(addr, (phys_bytes) size) || (size > 1 && (addr & 1)))
         return(EPERM);
-    if (m_ptr->DIO_REQUEST == DIO_INPUT)
+    if (m_ptr->DIO_REQUEST == DIO_INPUT) {
         m_ptr->DIO_VALUE = io_read(addr, m_ptr->DIO_TYPE);
-    else
+    } else {
         io_write(addr, m_ptr->DIO_TYPE, (unsigned) m_ptr->DIO_VALUE);
+#if SBC3_WATCHDOG
+        sbc3_outputs++;
+#endif
+    }
     return(OK);
 #else
     if (m_ptr->DIO_REQUEST == DIO_INPUT) { 

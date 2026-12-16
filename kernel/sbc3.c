@@ -396,6 +396,58 @@ int how;
 }
 
 /*===========================================================================*
+ *				sbc3_debug_poll				     *
+ *===========================================================================*/
+PUBLIC void sbc3_debug_poll()
+{
+/* Called on every clock tick (SBC3_DEBUG_DUMP): if a key has been pressed on
+ * the console, print the state of the scheduler and every process.
+ */
+  register struct proc *rp;
+  int q;
+  extern unsigned long spurious_count;
+#if SBC3_WATCHDOG
+  static unsigned long last_outputs;
+  static int quiet_ticks;
+
+  if (sbc3_outputs != last_outputs) {
+	last_outputs = sbc3_outputs;
+	quiet_ticks = 0;
+	return;
+  }
+  if (++quiet_ticks != 5 * HZ) return;
+  kprintf("\n--- watchdog: no device output for 5 seconds\n");
+  kprintf("DUART channel A: SR %x, input port %x\n",
+	io_read(DUART_SRA, DIO_BYTE), io_read(DUART_REG(13), DIO_BYTE));
+#else
+  if (! (io_read(DUART_SRA, DIO_BYTE) & DUART_SR_RXRDY)) return;
+  (void) io_read(DUART_RBA, DIO_BYTE);
+#endif
+
+  kprintf("\n--- uptime %d ticks, k_reenter %d, spurious %d, clock actids %x\n",
+	get_uptime(), k_reenter, spurious_count, irq_actids[CLOCK_IRQ]);
+  kprintf("proc_ptr %s, next_ptr %s, bill_ptr %s, prev_ptr %s\n",
+	proc_ptr ? proc_ptr->p_name : "-", next_ptr ? next_ptr->p_name : "-",
+	bill_ptr ? bill_ptr->p_name : "-", prev_ptr ? prev_ptr->p_name : "-");
+  kprintf("ready:");
+  for (q = 0; q < NR_SCHED_QUEUES; q++) {
+	if (rdy_head[q] == NIL_PROC) continue;
+	kprintf(" [%d]", q);
+	for (rp = rdy_head[q]; rp != NIL_PROC; rp = rp->p_nextready)
+		kprintf(" %s", rp->p_name);
+  }
+  kprintf("\n  nr name     flags prio max ticks     pc       sp     sr  to   from\n");
+  for (rp = BEG_PROC_ADDR; rp < END_PROC_ADDR; rp++) {
+	if (isemptyp(rp)) continue;
+	kprintf("%d %s  %x %d %d %d  %x %x %x  %d %d\n", proc_nr(rp), rp->p_name,
+		rp->p_rts_flags, rp->p_priority, rp->p_max_priority,
+		rp->p_ticks_left, rp->p_reg.pc, rp->p_reg.sp, rp->p_reg.psw,
+		rp->p_sendto, rp->p_getfrom);
+  }
+  kprintf("---\n");
+}
+
+/*===========================================================================*
  *				kernel_fault				     *
  *===========================================================================*/
 PUBLIC void kernel_fault()

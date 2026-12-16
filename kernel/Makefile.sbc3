@@ -7,7 +7,11 @@ CC	= $(CROSS)gcc
 LD	= $(CROSS)ld
 TOOLS	= ../sbc3/tools
 
-DEFS	= -D_MINIX_MACHINE=_MACHINE_SBC3 -D_EM_WSIZE=4 -D_EM_PSIZE=4 -D_EM_LSIZE=4
+DEFS	= -D_MINIX_MACHINE=_MACHINE_SBC3 -D_EM_WSIZE=4 -D_EM_PSIZE=4 -D_EM_LSIZE=4 \
+	  $(KDEBUG)
+# Debugging aids (kernel/config.h), e.g.
+#   make -f Makefile.sbc3 KDEBUG="-DSBC3_WATCHDOG=1 -DSBC3_DEBUG_DUMP=1"
+# (clean first: the objects don't record which were used)
 INCS	= -nostdinc -I../include -I../sbc3/include -I.
 CFLAGS	= -m68030 -msoft-float -ffreestanding -fno-builtin -fno-strict-aliasing \
 	  -std=gnu89 -O2 -Wall -Wno-parentheses -Wno-implicit-int \

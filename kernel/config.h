@@ -95,5 +95,20 @@
  */
 #define SBC3_KMESS_SERIAL  1
 
+/* SBC3: on each clock tick, check the console for a key press, and if there
+ * is one, print the process table. For debugging, until there's a TTY
+ * driver to read the keyboard (it would steal its input).
+ */
+#ifndef SBC3_DEBUG_DUMP
+#define SBC3_DEBUG_DUMP    0
+#endif
+
+/* SBC3: if no process has written to a device for 5 seconds, print the
+ * process table and the console DUART's status once. For debugging.
+ */
+#ifndef SBC3_WATCHDOG
+#define SBC3_WATCHDOG      0
+#endif
+
 #endif /* CONFIG_H */
 

@@ -130,9 +130,10 @@ irq_entry:
 	 * higher than the handler's mask. If we interrupted an entry point
 	 * before it masked interrupts (the first instruction of exc_entry or
 	 * ipc_entry, anywhere up to irq_masked here, or spurious_entry),
-	 * return to it at once: it will mask interrupts, and this one, which
-	 * the device is still asserting, is taken when the kernel lowers the
-	 * mask again.
+	 * return to it at once, but with interrupts masked: returning with
+	 * the mask it had would only take this interrupt again before its
+	 * first instruction, for ever. The device is still asserting it, so
+	 * it's taken when the kernel lowers the mask again.
 	 */
 	btst	#SR_S_BIT,(%sp)
 	beq.s	1f
@@ -148,7 +149,8 @@ irq_entry:
 	blo.s	1f
 	cmpi.l	#spurious_end,2(%sp)
 	bhi.s	1f
-2:	rte
+2:	ori.w	#0x0700,(%sp)		/* the SR it returns with */
+	rte
 1:
 irq_masked:
 	ori.w	#0x0700,%sr
