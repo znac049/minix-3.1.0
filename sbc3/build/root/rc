@@ -1,2 +1,17 @@
-# /etc/rc - run by init at startup, with output to /dev/log
-/bin/printf "Minix 3.1.0 on the SBC3: root file system from the boot image\n" >/dev/console
+# /etc/rc - run by init at startup ("sh /etc/rc"), and by halt/reboot at
+# shutdown ("sh /etc/rc down"). Output goes to /dev/log, so anything meant
+# for the user is sent to /dev/console.
+#
+# Note that this old Minix shell drops a backslash inside double quotes
+# ("\n" becomes "n"), so give printf its format in single quotes. (There's
+# no echo command until ash, which has it built in, is on the root.)
+
+case "$1" in
+down)
+	printf 'Stopping Minix on the SBC3.\n' >/dev/console
+	sync
+	;;
+*)
+	printf 'Minix 3.1.0 on the SBC3: root file system from the boot image.\n' >/dev/console
+	;;
+esac
