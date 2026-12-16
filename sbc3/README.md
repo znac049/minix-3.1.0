@@ -422,3 +422,164 @@ In `/usr/bin` on the CF root, each built from its own directory in
   ("cannot print floating point"), and programs that want the real ones
   are linked with `cc -f`. On the SBC3 libc has the real ones
   (`lib/fphook/fphook.c`) instead of the stubs.
+
+## Stage 9: a C compiler on the board
+
+The CF root has a C compiler: `cc` runs vbcc, vasm and vlink, as the
+monitor's `cc` does, then `elf2aout`, so
+
+```
+cc -o hello hello.c
+./hello
+```
+
+works on the board, as do Minix's Makefiles (`make`'s rules use `cc`).
+
+### What's installed
+
+| File | What it is |
+|---|---|
+| `/usr/bin/cc` | the front end: the monitor's `cc`, changed for Minix (`commands/sbc3/cc.c`) |
+| `/usr/bin/vbccm68k`, `vasm`, `vlink` | the compiler, assembler and linker, from the monitor's sources |
+| `/usr/bin/elf2aout` | `sbc3/tools/elf2aout`: vlink's ELF executable to a Minix a.out |
+| `/usr/bin/ar` | the monitor's `ar` (`commands/sbc3/ar.c`): Unix archives, as vlink reads. Minix's own `aal` makes ACK archives, which vlink can't |
+| `/usr/include` | the headers libc was built with |
+| `/usr/lib/crtso.o`, `libc.a`, `libgcc.a` | the C start-off and libraries, as the build uses them (without gcc's notes and unwind tables) |
+| `/usr/lib/minix.ld` | vlink's link script (`sbc3/lib/minix.ld`): as `prog.ld`, which vlink can't read, with vbcc's section names |
+
+vbcc's code uses the same libc as everything else, which gcc built on the
+host: vbcc passes arguments and returns results as gcc does, `vbccrt.c` in
+libc (from the monitor's `src/lib/vbcc`) gives vbcc's helper functions for
+`long long` and `double` (on top of the soft floating point), and the
+headers know vbcc (`__VBCC__`).
+
+### Building
+
+vbcc, vasm and vlink are built from the monitor's sources, which aren't
+copied into this repository: `MEGA_MICROS_DIR` (as for the monitor's own
+build), or `../mega-micros-sbc3` beside this repository. Without them
+`cfroot.img` is made with `cc`, `ar` and `elf2aout` only, and the build
+says so.
+
+```
+MEGA_MICROS_DIR=~/src/mega-micros-sbc3 make
+```
+
+They're built with the options the monitor's Makefiles give them, with
+Minix's libc, plus `-DATARI` for vlink's `pmatch.c` (the portable pattern
+matcher: Minix has no `fnmatch()`).
+
+### cc
+
+The options are the monitor's `cc`'s (`-c -S -E -o -O -I -D -L -l -s -v
+-k -Wl,` ...; see the top of `commands/sbc3/cc.c`). For Minix:
+
+- The tools, headers and libraries are in `/usr` (`-B dir` for others).
+- Defined, as Minix's own `cc` does: `__minix`, `_EM_WSIZE`, `_EM_PSIZE`,
+  `_EM_LSIZE` and `_MINIX_MACHINE` (which the headers need). `_MINIX` and
+  `_POSIX_SOURCE` are left to the program or its Makefile, as on Minix:
+  most Minix Makefiles say `-D_MINIX -D_POSIX_SOURCE`.
+- vbcc's `-use-commons`: a variable defined without a value in several
+  files is one variable, as `-fcommon` for gcc.
+- After linking, `elf2aout` makes the a.out, with 128 KB for the stack
+  and heap; `-stack n` (bytes, or with `k` or `m`) for more, or `chmem`
+  afterwards.
+- `-lm` is accepted and ignored (the maths functions are in libc); so are
+  ACK's `-i`, and `-wa`, `-wo` ... (taken as `-w`), which Minix's
+  Makefiles use.
+- The tools are run with `fork` and `exec` (the monitor's `cc` uses
+  `spawnv`), and the intermediate files (`cc<pid>_<n>.s`, `.o`, `.elf`, in
+  the current directory) are removed also when `cc` is interrupted.
+- vasm's warnings about C names that are also instructions or directives
+  (`add`, `link`, `SO`, `DB` ...) are switched off: they're fine.
+
+### Memory
+
+Each tool's a.out has room for its heap, and they have to fit beside
+`make`, `sh` and `cc` in the 8 MB bank: vbcc 3 MB, vasm 3 MB, vlink
+3.5 MB. That's enough for vbcc's default optimisation of Minix's biggest
+files (bzip2's `decompress.c` takes about 2 MB). `-O` (vbcc's `-O=991`)
+and `-O2` are fine for ordinary code, but on very big functions vbcc
+needs far more (over 60 MB for that `decompress.c`): if it runs out of
+memory, compile that file without `-O`, or give vbcc more with
+`chmem =<bytes> /usr/bin/vbccm68k` if there's room.
+
+### Fixes to vbcc and vasm
+
+Two bugs in the monitor's toolchain stopped Minix's commands building, and
+they're in the monitor's `cc` too. The build applies the fixes to copies,
+in `sbc3/build/obj/`, and the monitor's sources are left alone:
+
+- `vbcc-m68k.patch` (`vbcc/machines/m68k/machine.c`):
+  - with `-elf` vbcc's local labels are `.l<n>`, but the jump tables for a
+    `switch` were written with `l<n>`, which nothing defines ("Reference
+    to undefined symbol l87");
+  - `-use-commons` only made common symbols in `-gas` output. Now it makes
+    vasm's `comm` too.
+- `vasm-elfregs.patch` (`vasm/cpus/m68k/cpu.c`): with `-elfregs` register
+  names have to start with `%`, as vasm's manual says, but `d0`, `sr`,
+  `pc` ... without it were still taken as registers, so a C variable
+  called `SR` (elvis) or `PC` (the termcap variables) was assembled as the
+  register.
+
+The same fixes, for the monitor repository, are
+`mega-micros-vbcc-vasm-fixes.patch`. If they're applied there, this build
+sees that and leaves them out. vbcc and vasm are Volker Barthelmann's
+(vasm's 68k module with Frank Wille), and their licence allows passing
+them on only unmodified. That's why the fixes here are patches, but a
+`cfroot.img` built with them has modified binaries in it. It would be
+worth sending the fixes to the authors too.
+
+### Changes to the headers for vbcc
+
+- `minix/sys_config.h`: `_WORD_SIZE` and `_PTR_SIZE` for vbcc, as for ACK
+  and gcc.
+- `setjmp.h`: vbcc uses gcc's `jmp_buf` (it saves the same registers),
+  where any other compiler was taken to be ACK. Its `__mask` field is
+  `__sigmask` for vbcc, where `__mask` is a keyword. The layout is the same.
+- `assert.h`: `__str(x)` is defined as vbcc predefines it (`#x`, not
+  `# x`). vbcc takes a macro defined again with different spelling as an
+  error.
+- `stdarg.h`: vbcc's `va_list` (`char *` and `__va_start()`, as the
+  monitor's `stdarg.h`); `stdio.h` already declares `vprintf()` and the
+  others with `char *` for compilers other than gcc.
+- `stdint.h`: `int64_t`, `uint64_t` and their limits, as `long long`, for
+  gcc and vbcc. vasm and vlink need them; `intmax_t` stays `long`.
+
+### Tested
+
+On the build host: vbcc (as an m68k Linux program, under qemu), vasm and
+vlink built for the PC, and `cc` itself, with `-B` pointing at them.
+- Every command in the build (the simple commands, the disk tools,
+  `elvis`, `make`, `awk`, `bc`, `m4`, `patch`, `bzip2`, `gzip`, `yap`,
+  `cron`, `ps`, `mined`, `rz`, `sz`, and `cc`, `ar` and `elf2aout`) was
+  compiled and linked by `cc`: 128 programs.
+- In a Linux test harness under qemu, linked with Minix's libc:
+  - vbcc's code calling libc: `printf` and `strtod` with doubles,
+    structures returned by value, `long long` and `setjmp`;
+  - bzip2's compression library, built by vbcc and by gcc, gives the same
+    compressed bytes, and each decompresses it.
+
+Not yet on the board: a first test would be
+
+```
+cat > hello.c
+#include <stdio.h>
+int main(void) { printf("hello, %g\n", 22.0 / 7); return 0; }
+^D
+cc -v -o hello hello.c
+./hello
+```
+
+### Not done
+
+- Minix's own assembler files (`lib/m68k`, the kernel's `.S`) are in gas's
+  syntax, and vasm reads Motorola's: rebuilding libc or the kernel on the
+  board would need them converted. That's the next stage, for building
+  Minix on itself.
+- `-w` can't switch off vbcc's warnings about ANSI C, such as functions
+  used without a declaration or returning without a value. Older Minix
+  code gets a lot of them, but compiles.
+- A file with `#line` directives (yacc's output, such as `bc.c`) makes
+  vbcc look for `"..."` headers beside the file named by `#line`, not
+  beside the file itself: `-I` the directory.

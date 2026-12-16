@@ -9,6 +9,11 @@
 #                                with dd to a partition of type 81 (Minix)
 #   make info       where minixboot will load minix.img
 #
+# The C compiler on the CF root (vbcc, vasm and vlink) is built from the
+# Mega-Micros monitor's sources: MEGA_MICROS_DIR, as for the monitor's own
+# build, or ../mega-micros-sbc3 beside this repository. Without them,
+# cfroot.img is made without the compiler.
+#
 # The boot images are files: copy them to the monitor's FAT partition, and
 # run "minixboot /cf0a/boot/minix.img"; or with cfroot.img written to, say,
 # the second partition of the card in socket 0,
@@ -93,6 +98,19 @@ USR_BIG_LINKS = vi:elvis ex:elvis view:elvis more:yap bunzip2:bzip2 \
 # files would clash with the tty driver's in obj/)
 tty_cmd_NAME = tty
 
+# The C compiler, in /usr/bin on the CF root file system: cc runs vbcc
+# (vbccm68k), vasm, vlink and elf2aout; ar makes libraries
+MEGA_MICROS_DIR ?= $(TOP)/../mega-micros-sbc3
+MM	= $(MEGA_MICROS_DIR)/src/diskimages/src
+ifneq ($(wildcard $(MM)/vbcc/main.c $(MM)/vasm/vasm.c $(MM)/vlink/main.c),)
+CC_TOOLS = cc ar elf2aout vbcc vasm vlink
+else
+CC_TOOLS = cc ar elf2aout
+$(warning No vbcc, vasm and vlink sources in $(MM): set MEGA_MICROS_DIR for the C compiler on cfroot.img)
+endif
+USR_BIG	+= $(CC_TOOLS)
+vbcc_NAME = vbccm68k
+
 COMMANDS = $(BIN) $(LIB_SIMPLE) $(USR_SIMPLE) $(USR_BIG)
 
 halt_SRCS = $(TOP)/commands/reboot/halt.c $(TOP)/commands/reboot/log.c
@@ -147,6 +165,61 @@ gzip_SRCS = $(addprefix $(C)/gzip-1.2.4/,gzip.c zip.c deflate.c trees.c bits.c \
 gzip_CFLAGS = -D_POSIX_1_SOURCE=2 -DSTDC_HEADERS=1 -DNO_MEMORY_H=1 \
 	  -DHAVE_UNISTD_H=1 -DDIRENT=1
 tty_cmd_SRCS = $(C)/simple/tty.c
+# The C compiler. cc and ar are from the monitor's cc and ar, changed for
+# Minix; vbcc, vasm and vlink are built from the monitor's sources, with its
+# options, and with these fixes, applied to copies in obj/:
+#   vbcc-m68k.patch     with -elf, vbcc's local labels are .l<n>, but the
+#                       jump tables for switch were written with l<n>; and
+#                       -use-commons (as gcc's -fcommon) only worked with -gas
+#   vasm-elfregs.patch  -elfregs is to make registers %d0, %sr ... only, as
+#                       the manual says, but d0, sr ... were still taken as
+#                       registers: C variables called SR, PC, a1 ...
+# (If the monitor's sources have a fix already, its patch is left out.)
+# The stack sizes are also their heaps, and have to fit beside make, sh and
+# cc in the 8 MB bank: vbcc's default optimisation of Minix's biggest files
+# takes about 2 MB, but -O on very big functions can take far more (chmem).
+cc_SRCS	= $(C)/sbc3/cc.c
+cc_CFLAGS = -std=gnu99
+ar_SRCS	= $(C)/sbc3/ar.c
+ar_CFLAGS = -std=gnu99
+elf2aout_SRCS = $(TOOLS)/elf2aout.c
+elf2aout_CFLAGS = -std=gnu99
+elf2aout_STACK = 2097152
+VB	= $(MM)/vbcc
+vbcc_SRCS = $(addprefix $(VB)/,main.c vars.c declaration.c parse_expr.c \
+	  type_expr.c ic.c statements.c supp.c mega/dt.c opt.c av.c rd.c regs.c \
+	  flow.c cse.c cp.c loop.c alias.c \
+	  ucpp/assert.c ucpp/cpp.c ucpp/hash.c ucpp/lexer.c ucpp/macro.c \
+	  ucpp/mem.c ucpp/eval.c) $(O)/vbcc-src/machine.c
+# (c99, not gnu99: vbcc has variables called asm)
+vbcc_CFLAGS = -std=c99 -I$(VB) -I$(VB)/machines/m68k -I$(VB)/mega \
+	  -I$(VB)/datatypes -DNO_UCPP_ERROR_FUNCTIONS
+vbcc_STACK = 3145728
+VA	= $(MM)/vasm
+vasm_SRCS = $(addprefix $(VA)/,vasm.c atom.c expr.c symtab.c symbol.c \
+	  error.c parse.c reloc.c hugeint.c cond.c listing.c source.c supp.c \
+	  dwarf.c osdep.c syntax/mot/syntax.c output_test.c \
+	  output_elf.c output_bin.c output_vobj.c output_hunk.c output_aout.c \
+	  output_tos.c output_xfile.c output_srec.c output_cdef.c output_ihex.c \
+	  output_o65.c output_gst.c output_woz.c output_pap.c output_hans.c \
+	  output_coff.c output_aof.c) $(O)/vasm-src/cpu.c
+vasm_CFLAGS = -std=gnu99 -I$(VA) -I$(VA)/cpus/m68k -I$(VA)/syntax/mot -DUNIX \
+	  -DOUTAOF -DOUTAOUT -DOUTBIN -DOUTCOFF -DOUTELF -DOUTGST -DOUTHANS \
+	  -DOUTHUNK -DOUTIHEX -DOUTO65 -DOUTPAP -DOUTSREC -DOUTTOS -DOUTVOBJ \
+	  -DOUTWOZ -DOUTXFIL
+vasm_STACK = 3145728
+vlink_SRCS = $(sort $(wildcard $(MM)/vlink/*.c))
+vlink_CFLAGS = -std=gnu99 -I$(MM)/vlink -DDEFTARGET=\"elf32m68k\"
+# (Minix has no fnmatch: the portable matcher, as for the Atari)
+vlink_pmatch_CFLAGS = -DATARI
+vlink_STACK = 3670016
+fix = { patch -s -R --dry-run -f $(1) $(2) >/dev/null 2>&1 || patch -s $(1) $(2); }
+$(O)/vbcc-src/machine.c: $(VB)/machines/m68k/machine.c vbcc-m68k.patch
+	@mkdir -p $(dir $@)
+	cp $< $@ && $(call fix,$@,vbcc-m68k.patch)
+$(O)/vasm-src/cpu.c: $(VA)/cpus/m68k/cpu.c vasm-elfregs.patch
+	@mkdir -p $(dir $@)
+	cp $< $@ && $(call fix,$@,vasm-elfregs.patch)
 # More stack and heap for the disk tools, for big file systems
 fsck_STACK = 1048576
 mkfs_STACK = 524288
@@ -198,7 +271,7 @@ $(O)/$(1).elf: $(call objs,$(1)) $(LIBDIR)/crtso.o $(LIBDIR)/libc.a prog.ld
 		rm -f $$@; exit 1; fi
 $(O)/$(1).aout: $(O)/$(1).elf $(TOOLS)/elf2aout
 	$(TOOLS)/elf2aout -b 0 -s $(or $($(1)_STACK),$(2)) $$< $$@
-$(foreach s,$($(1)_SRCS),$(eval $(O)/$(1)/$(notdir $(s:.c=.o)): $(s) ; @mkdir -p $(O)/$(1) && $(CC) $(CFLAGS) $($(1)_CFLAGS) -I$(dir $(s)) -c -o $$@ $$<))
+$(foreach s,$($(1)_SRCS),$(eval $(O)/$(1)/$(notdir $(s:.c=.o)): $(s) ; @mkdir -p $(O)/$(1) && $(CC) $(CFLAGS) $($(1)_CFLAGS) $($(1)_$(notdir $(basename $(s)))_CFLAGS) -I$(dir $(s)) -c -o $$@ $$<))
 endef
 
 $(foreach m,$(MODULES),$(eval $(call PROGRAM,$(m),$(STACK_SERVER))))
@@ -225,9 +298,32 @@ $(O)/usrbin.proto: Makefile
 root.img: root.proto $(O)/bin.proto $(addprefix $(O)/,$(addsuffix .aout,$(BIN) $(LIB_SIMPLE))) $(ETCFILES) $(TOOLS)/mkfs68
 	cat root.proto $(O)/bin.proto > $(O)/root.proto
 	$(TOOLS)/mkfs68 root.img $(ROOT_KB) $(O)/root.proto
-cfroot.img: root.proto cfroot.proto $(O)/bin.proto $(O)/usrbin.proto \
-	    $(addprefix $(O)/,$(addsuffix .aout,$(COMMANDS))) $(ETCFILES) $(TOOLS)/mkfs68
-	cat root.proto $(O)/bin.proto cfroot.proto $(O)/usrbin.proto > $(O)/cfroot.proto
+# For the C compiler: the headers in /usr/include, and in /usr/lib the C
+# start-off, libc, libgcc (64-bit and other helpers gcc's code calls) and
+# vlink's link script. The libraries without gcc's notes and unwind tables,
+# which vlink would only have to skip.
+INCLUDES = $(filter-out $(TOP)/include/Makefile,$(shell find $(TOP)/include -type f))
+DEVLIBS	= $(addprefix $(O)/devlib/,crtso.o libc.a libgcc.a)
+$(O)/devlib/%: $(LIBDIR)/%
+	@mkdir -p $(dir $@)
+	$(CROSS)objcopy -R .comment -R .note.GNU-stack -R .eh_frame $< $@
+$(O)/devlib/libgcc.a: $(LIBGCC)
+	@mkdir -p $(dir $@)
+	$(CROSS)objcopy -R .comment -R .note.GNU-stack -R .eh_frame $< $@
+
+$(O)/devel.proto: Makefile $(INCLUDES)
+	@mkdir -p $(O)
+	( cd $(TOP)/include && find . -type d | sort | \
+		sed -e 's|^\.|d /usr/include|' -e 's|$$| 755|' ; \
+	  cd $(CURDIR) && for f in $(patsubst $(TOP)/include/%,%,$(INCLUDES)); do \
+		echo "f /usr/include/$$f 644 $(TOP)/include/$$f"; done ; \
+	  $(foreach l,$(DEVLIBS),echo "f /usr/lib/$(notdir $(l)) 644 $(l)" ;) \
+	  echo "f /usr/lib/minix.ld 644 ../lib/minix.ld" ) > $@
+
+cfroot.img: root.proto cfroot.proto $(O)/bin.proto $(O)/usrbin.proto $(O)/devel.proto \
+	    $(addprefix $(O)/,$(addsuffix .aout,$(COMMANDS))) $(ETCFILES) $(TOOLS)/mkfs68 \
+	    $(DEVLIBS) ../lib/minix.ld
+	cat root.proto $(O)/bin.proto cfroot.proto $(O)/usrbin.proto $(O)/devel.proto > $(O)/cfroot.proto
 	$(TOOLS)/mkfs68 -i 8192 cfroot.img 65536 $(O)/cfroot.proto
 
 minix.img: $(KERNEL) $(addprefix $(O)/,$(addsuffix .aout,$(MODULES))) root.img $(TOOLS)/mkimage

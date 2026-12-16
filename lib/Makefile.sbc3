@@ -23,7 +23,7 @@ LIBC_DIRS = ansi posix other stdio math regex
 LIBC_SRCS = $(foreach d,$(LIBC_DIRS),$(wildcard $(d)/*.c))
 LIBC_SRCS := $(filter-out regex/engine.c other/v8regerror.c posix/_sigsetjmp.c,$(LIBC_SRCS)) \
 	     fphook/fphook.c
-LIBC_OBJS = $(patsubst %.c,$(O)/%.o,$(LIBC_SRCS)) $(O)/m68k/int64.o $(O)/m68k/float.o \
+LIBC_OBJS = $(patsubst %.c,$(O)/%.o,$(LIBC_SRCS)) $(O)/m68k/int64.o $(O)/m68k/float.o $(O)/m68k/vbccrt.o \
 	    $(patsubst syscall/%.s,$(O)/syscall/%.o,$(wildcard syscall/*.s)) \
 	    $(O)/m68k/rts/_ipc.o $(O)/m68k/rts/__sigreturn.o \
 	    $(O)/m68k/rts/brksize.o $(O)/m68k/rts/setjmp.o $(SOFTFLOAT_OBJS)
@@ -59,6 +59,11 @@ $(O)/other/fslib.o $(O)/other/fsversion.o: CFLAGS += -I../servers
 $(O)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
+
+# vbcc's run-time support (vbcc programs link with libc), in C99
+$(O)/m68k/vbccrt.o: m68k/vbccrt.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -std=gnu99 -c -o $@ $<
 
 $(O)/m68k/%.o: m68k/%.c
 	@mkdir -p $(dir $@)

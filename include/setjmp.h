@@ -71,7 +71,7 @@
 #include <ansi.h>
 #endif
 
-#if !defined(__ACK__) && !defined(__BCC__) && !defined(__GNUC__)
+#if !defined(__ACK__) && !defined(__BCC__) && !defined(__GNUC__) && !defined(__VBCC__)
 #define __ACK__
 #endif
 
@@ -83,7 +83,8 @@
 #define _SETJMP_SYMBOL 0
 #define _SETJMP_SAVES_REGS 1
 #endif
-#ifdef __GNUC__
+/* (vbcc on the SBC3 keeps the same registers as gcc: one libc for both) */
+#if defined(__GNUC__) || defined(__VBCC__)
 #define _SETJMP_SYMBOL 1
 #define _SETJMP_SAVES_REGS 1
 #endif
@@ -94,7 +95,11 @@
  */
 typedef struct {
   int __flags;			/* XXX - long might give better alignment */
+#ifndef __VBCC__
   long __mask;			/* must have size >= sizeof(sigset_t) */
+#else
+  long __sigmask;		/* the same, but __mask is a keyword in vbcc */
+#endif
 #if (_SETJMP_SAVES_REGS == 0)
   _PROTOTYPE(void (*__pc),(void));	/* program counter */
   void *__sp;			/* stack pointer */
@@ -119,7 +124,7 @@ _PROTOTYPE(void _longjmp, (jmp_buf _env, int _val)			);
 
 #ifdef _POSIX_SOURCE
 typedef jmp_buf sigjmp_buf;
-#ifdef __GNUC__
+#if defined(__GNUC__) || defined(__VBCC__)
 #define siglongjmp longjmp
 #else
 _PROTOTYPE( void siglongjmp, (sigjmp_buf _env, int _val)		);

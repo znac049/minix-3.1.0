@@ -21,7 +21,23 @@
 #ifndef _STDARG_H
 #define _STDARG_H
 
-#if defined(__GNUC__) && __GNUC__ >= 3
+#if defined(__VBCC__)
+/* vbcc (the SBC3's compiler on the board), as the board's monitor's library
+ * has it: the variable arguments are on the stack after the fixed ones, each
+ * in a whole number of long words, as gcc's are, so a va_list can be passed
+ * between code from the two compilers (to vfprintf(), say). __va_start() is
+ * vbcc's: the address of the first variable argument.
+ */
+typedef char *va_list;
+char *__va_start(void);
+#define __va_size(type)		((sizeof(type) + 3) & ~3U)
+#define va_start(v, l)		((v) = __va_start())
+#define va_end(v)		((v) = 0)
+/* Big-endian: a value smaller than its slot is at the slot's end */
+#define va_arg(v, type)		(*(type *)(((v) += __va_size(type)) - \
+				(sizeof(type) < 4 ? sizeof(type) : __va_size(type))))
+
+#elif defined(__GNUC__) && __GNUC__ >= 3
 /* Modern gcc (the SBC3 port's compiler) has the macros built in. */
 typedef __builtin_va_list va_list;
 #define va_start(ap, parmN)	__builtin_va_start(ap, parmN)

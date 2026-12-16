@@ -20,18 +20,32 @@
 #error Odd word or pointer sizes
 #endif
 
+/* 64-bit integers: where long is 64 bits, or (SBC3) with a compiler that
+ * has a 64-bit long long, gcc or vbcc.
+ */
+#if _WORD_SIZE > 2 && __L64
+#define _STDINT_64	1
+#elif defined(__GNUC__) || defined(__VBCC__)
+#define _STDINT_64	1
+#define _STDINT_LL	1		/* they're long long */
+#endif
+
 /* Integer types of precisely the given bitsize. */
 typedef i8_t	int8_t;
 typedef i16_t	int16_t;
 typedef i32_t	int32_t;
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_LL
+typedef long long int64_t;
+#elif _STDINT_64
 typedef i64_t	int64_t;
 #endif
 
 typedef u8_t	uint8_t;
 typedef u16_t	uint16_t;
 typedef u32_t	uint32_t;
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_LL
+typedef unsigned long long uint64_t;
+#elif _STDINT_64
 typedef u64_t	uint64_t;
 #endif
 
@@ -39,14 +53,14 @@ typedef u64_t	uint64_t;
 typedef int8_t		int_least8_t;
 typedef int16_t		int_least16_t;
 typedef int32_t		int_least32_t;
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_64
 typedef int64_t		int_least64_t;
 #endif
 
 typedef uint8_t		uint_least8_t;
 typedef uint16_t	uint_least16_t;
 typedef uint32_t	uint_least32_t;
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_64
 typedef uint64_t	uint_least64_t;
 #endif
 
@@ -59,7 +73,7 @@ typedef int32_t		int_fast8_t;
 typedef int32_t		int_fast16_t;
 #endif
 typedef int32_t		int_fast32_t;
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_64
 typedef int64_t		int_fast64_t;
 #endif
 
@@ -71,7 +85,7 @@ typedef uint32_t	uint_fast8_t;
 typedef uint32_t	uint_fast16_t;
 #endif
 typedef uint32_t	uint_fast32_t;
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_64
 typedef uint64_t	uint_fast64_t;
 #endif
 
@@ -95,49 +109,53 @@ typedef unsigned long	uintmax_t;
 #define INT8_MIN		(-INT8_MAX-1)
 #define INT16_MIN		(-INT16_MAX-1)
 #define INT32_MIN		(-INT32_MAX-1)
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_64
 #define INT64_MIN		(-INT64_MAX-1)
 #endif
 
 #define INT8_MAX		127
 #define INT16_MAX		32767
 #define INT32_MAX		2147483647
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_LL
+#define INT64_MAX		9223372036854775807LL
+#elif _STDINT_64
 #define INT64_MAX		9223372036854775807
 #endif
 
 #define UINT8_MAX		255
 #define UINT16_MAX		65535
 #define UINT32_MAX		4294967295
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_LL
+#define UINT64_MAX		18446744073709551615ULL
+#elif _STDINT_64
 #define UINT64_MAX		18446744073709551615
 #endif
 
 #define INT_LEAST8_MIN		INT8_MIN
 #define INT_LEAST16_MIN		INT16_MIN
 #define INT_LEAST32_MIN		INT32_MIN
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_64
 #define INT_LEAST64_MIN		INT64_MIN
 #endif
 
 #define INT_LEAST8_MAX		INT8_MAX
 #define INT_LEAST16_MAX		INT16_MAX
 #define INT_LEAST32_MAX		INT32_MAX
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_64
 #define INT_LEAST64_MAX		INT64_MAX
 #endif
 
 #define UINT_LEAST8_MAX		UINT8_MAX
 #define UINT_LEAST16_MAX	UINT16_MAX
 #define UINT_LEAST32_MAX	UINT32_MAX
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_64
 #define UINT_LEAST64_MAX	UINT64_MAX
 #endif
 
 #define INT_FAST8_MIN		(-INT_FAST8_MAX-1)
 #define INT_FAST16_MIN		(-INT_FAST16_MAX-1)
 #define INT_FAST32_MIN		INT32_MIN
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_64
 #define INT_FAST64_MIN		INT64_MIN
 #endif
 
@@ -149,7 +167,7 @@ typedef unsigned long	uintmax_t;
 #define INT_FAST16_MAX		INT32_MAX
 #endif
 #define INT_FAST32_MAX		INT32_MAX
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_64
 #define INT_FAST64_MAX		INT64_MAX
 #endif
 
@@ -161,7 +179,7 @@ typedef unsigned long	uintmax_t;
 #define UINT_FAST16_MAX		UINT32_MAX
 #endif
 #define UINT_FAST32_MAX		UINT32_MAX
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_64
 #define UINT_FAST64_MAX		UINT64_MAX
 #endif
 
@@ -192,7 +210,9 @@ typedef unsigned long	uintmax_t;
 #else
 #define INT32_C(c)	c
 #endif
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_LL
+#define INT64_C(c)	__CONCAT(c,ll)
+#elif _STDINT_64
 #define INT64_C(c)	__CONCAT(c,l)
 #endif
 
@@ -203,7 +223,9 @@ typedef unsigned long	uintmax_t;
 #else
 #define UINT32_C(c)	__CONCAT(c,u)
 #endif
-#if _WORD_SIZE > 2 && __L64
+#if _STDINT_LL
+#define UINT64_C(c)	__CONCAT(c,ull)
+#elif _STDINT_64
 #define UINT64_C(c)	__CONCAT(c,lu)
 #endif
 

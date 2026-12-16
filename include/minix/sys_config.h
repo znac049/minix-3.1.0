@@ -16,7 +16,7 @@
 #define _MACHINE_SBC3              64	/* Mega-Micros SBC3 (68030) */
 
 /* Word size in bytes (a constant equal to sizeof(int)). */
-#if __ACK__ || __GNUC__
+#if __ACK__ || __GNUC__ || __VBCC__
 #define _WORD_SIZE	_EM_WSIZE
 #define _PTR_SIZE	_EM_WSIZE
 #endif

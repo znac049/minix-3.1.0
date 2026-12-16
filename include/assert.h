@@ -25,7 +25,8 @@
 #else
 /* Debugging enabled -- verify assertions at run time. */
 #ifdef _ANSI
-#define	__str(x)	# x
+/* (as vbcc defines it: a macro may only be defined again identically) */
+#define	__str(x)	#x
 #define	__xstr(x)	__str(x)
 
 _PROTOTYPE( void __bad_assertion, (const char *_mess) );
