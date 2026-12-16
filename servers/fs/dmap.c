@@ -126,7 +126,8 @@ PUBLIC void build_dmap()
  * the boot monitor.  
  */
   char driver[16];
-  char *controller = "c##";
+  char controller[4];			/* "c#" or "fd" (was a string literal,
+					 * which gcc treats as constant) */
   int nr, major = -1;
   int i,s;
   struct dmap *dp;
