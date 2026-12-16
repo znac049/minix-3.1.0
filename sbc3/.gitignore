@@ -1,0 +1,8 @@
+tools/elf2aout
+tools/mkimage
+tools/imginfo
+stub/*.o
+stub/*.elf
+stub/*.aout
+stub/*.img
+minixboot/obj/
