@@ -106,7 +106,7 @@
  */
 #if (MACHINE == SBC3)
 #define NR_CONS            1	/* the console: DUART channel A */
-#define	NR_RS_LINES	   0	/* channel B serves the keyboard controller */
+#define	NR_RS_LINES	   1	/* DUART channel B: /dev/tty00 */
 #define	NR_PTYS		   4	/* # pseudo terminals (0 to 64) */
 #else
 #define NR_CONS            4	/* # system consoles (1 to 8) */

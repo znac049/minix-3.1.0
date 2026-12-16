@@ -164,6 +164,7 @@ _PROTOTYPE( int tcsetattr, \
 /* Extensions to baud rate settings. */
 #define B57600		0x0100	/* 57600 baud */
 #define B115200		0x0200	/* 115200 baud */
+#define B230400		0x0300	/* 230400 baud (the SBC3's DUART) */
 
 /* These are the default settings used by the kernel and by 'stty sane' */
 

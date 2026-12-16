@@ -15,8 +15,28 @@
 #define DUART_RBA	DUART_REG(3)	/* receive, channel A (read) */
 #define DUART_IMR	DUART_REG(5)	/* interrupt mask (write) */
 #define DUART_IVR	DUART_REG(12)	/* interrupt vector */
+#define DUART_CUR	DUART_REG(6)	/* counter, high byte (read) */
+#define DUART_CTUR	DUART_REG(6)	/* counter preset, high byte (write) */
+#define DUART_CLR	DUART_REG(7)	/* counter, low byte (read) */
+#define DUART_CTLR	DUART_REG(7)	/* counter preset, low byte (write) */
+#define DUART_MRB	DUART_REG(8)	/* mode registers 1 and 2, channel B */
+#define DUART_SRB	DUART_REG(9)	/* status, channel B (read) */
+#define DUART_CSRB	DUART_REG(9)	/* clock select, channel B (write) */
+#define DUART_CRB	DUART_REG(10)	/* command, channel B (write) */
+#define DUART_RBB	DUART_REG(11)	/* receive, channel B (read) */
+#define DUART_TBB	DUART_REG(11)	/* transmit, channel B (write) */
+#define DUART_IP	DUART_REG(13)	/* input port (read): jumpers */
+#define DUART_START_CC	DUART_REG(14)	/* start the counter (read) */
+#define DUART_OPR_SET	DUART_REG(14)	/* set output port bits (write) */
+#define DUART_STOP_CC	DUART_REG(15)	/* stop the counter (read) */
+#define DUART_OPR_RESET	DUART_REG(15)	/* reset output port bits (write) */
 #define DUART_SR_RXRDY	0x01
 #define DUART_SR_TXRDY	0x04
+#define DUART_SR_ERRORS	0xF0		/* break, framing, parity, overrun */
+#define DUART_IMR_TXRDYA 0x01		/* interrupt mask bits */
+#define DUART_IMR_RXRDYA 0x02
+#define DUART_IMR_TXRDYB 0x10
+#define DUART_IMR_RXRDYB 0x20
 
 /* 68230 PI/T timer, clocked at 10 MHz, counting at 10 MHz / 32 */
 #define PIT_BASE	0xAF0001L

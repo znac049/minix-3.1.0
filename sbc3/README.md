@@ -314,3 +314,30 @@ repair or rebuild the CF root:
 - `fsck`, `mkfs` and `part` get more stack and heap than other commands
   (`<prog>_STACK` in `sbc3/build/Makefile`).
 - The host name is `sbc3` (`/etc/hostname.file`, read by `uname`).
+
+## Stage 7: a second terminal on DUART channel B
+
+Channel B is `/dev/tty00` (`drivers/tty/sbc3ser.c`), with a login prompt
+from `/etc/ttytab`. If the WT32 network bridge is on channel B, comment its
+line out of `/etc/ttytab`.
+
+- **Interrupts**: the DUART has one interrupt line, which the console's
+  driver (`sbc3cons.c`) takes; its handler also calls `rs_service()` for
+  channel B. Both channels' bits are in one interrupt mask, kept by
+  `duart_imr_bits()`. Channel B's input and output are interrupt driven
+  (transmit interrupts only while there's something to send), so a slow
+  line doesn't hold up the console, whose output is still polled.
+- **Speed**: the monitor starts both channels at the same speed: 230400
+  baud on an XR68C681 with a doubled (7.3728 MHz) clock, 115200 on an
+  XR68C681 without, 38400 on a 68681. At startup the driver reads the
+  XR68C681 jumper (input port IP2) and times the DUART's counter against
+  the clock to find out which, as the monitor does, and says so:
+  `tty00: DUART channel B, XR68C681 at 7.3728 MHz, 230400 baud`.
+- **stty**: speeds come from the monitor's four tables. The auxiliary
+  control register's bit 7, which picks between two of them, is shared
+  with the console, so channel B only uses speeds that don't change it
+  (the console's speed is never touched); others are refused with a
+  message. Character size, parity and stop bits can be set. `B230400` is
+  new in `include/termios.h` (stty already knew it).
+- **Modem lines**: RTS (OP1) stays asserted; there's no carrier detect, so
+  the line always acts as `CLOCAL`.

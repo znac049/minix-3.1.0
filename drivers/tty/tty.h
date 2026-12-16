@@ -170,6 +170,10 @@ _PROTOTYPE( int kbd_loadmap, (message *m)				);
 _PROTOTYPE( void do_panic_dumps, (message *m)				);
 _PROTOTYPE( void do_fkey_ctl, (message *m)				);
 _PROTOTYPE( void kbd_interrupt, (message *m)				);
+#if (MACHINE == SBC3)
+_PROTOTYPE( void duart_imr_bits, (unsigned set, unsigned clear)		);
+_PROTOTYPE( void rs_service, (void)					);
+#endif
 
 /* pty.c */
 _PROTOTYPE( void do_pty, (struct tty *tp, message *m_ptr)		);

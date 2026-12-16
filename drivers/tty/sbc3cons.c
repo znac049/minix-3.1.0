@@ -11,6 +11,10 @@
  * want when the line is enabled (see kernel/intr68030.c).
  *
  * The monitor has already set the line up (speed, 8N1); we leave that.
+ *
+ * The DUART's one interrupt line also serves channel B, /dev/tty00
+ * (sbc3ser.c): kbd_interrupt() calls rs_service() for it, and the mask both
+ * channels want is kept here (duart_imr_bits).
  */
 
 #include "../drivers.h"
@@ -28,13 +32,13 @@
 /* DUART registers (kernel/sbc3hw.h, through kernel/const.h) */
 #define SR_RXRDY	DUART_SR_RXRDY
 #define SR_TXRDY	DUART_SR_TXRDY
-#define IMR_RXRDYA	0x02		/* interrupt on a received character */
 #define DUART_VECTOR	(IRQ_VECTOR_BASE + DUART_IRQ)
 
 #define KB_IN_BYTES	64		/* size of the input buffer */
 #define OUT_CHUNK	64		/* bytes copied from a writer at a time */
 
 PUBLIC int irq_hook_id = -1;		/* id of the DUART's interrupt hook */
+PRIVATE unsigned duart_imr;		/* the interrupt mask we want */
 
 PRIVATE char ibuf[KB_IN_BYTES];		/* characters received */
 PRIVATE char *ihead = ibuf;		/* next free spot */
@@ -265,7 +269,28 @@ message *m_ptr;
 	tp->tty_events = 1;
 	if (tp->tty_select_ops & SEL_RD) select_retry(tp);
   }
+#if NR_RS_LINES > 0
+  rs_service();				/* and channel B */
+#endif
   sys_irqenable(&irq_hook_id);
+}
+
+/*===========================================================================*
+ *				duart_imr_bits				     *
+ *===========================================================================*/
+PUBLIC void duart_imr_bits(set, clear)
+unsigned set;			/* interrupt mask bits to turn on */
+unsigned clear;			/* and off */
+{
+/* Change the DUART's interrupt mask: both channels' interrupts are in it.
+ * (The kernel keeps it, and holds it at 0 while the IRQ is masked.)
+ */
+  unsigned imr = (duart_imr | set) & ~clear;
+
+  if (imr != duart_imr) {
+	duart_imr = imr;
+	sys_outb(DUART_IMR, duart_imr);
+  }
 }
 
 /*===========================================================================*
@@ -315,7 +340,7 @@ PUBLIC void kb_init_once(void)
   if ((s = sys_irqsetpolicy(KEYBOARD_IRQ, 0, &irq_hook_id)) != OK)
 	panic("TTY", "Couldn't set DUART IRQ policy", s);
   sys_outb(DUART_IVR, DUART_VECTOR);
-  sys_outb(DUART_IMR, IMR_RXRDYA);		/* the mask when enabled */
+  duart_imr_bits(DUART_IMR_RXRDYA, 0);		/* the mask when enabled */
   if ((s = sys_irqenable(&irq_hook_id)) != OK)
 	panic("TTY", "Couldn't enable DUART IRQ", s);
   kbd_irq_set |= (1 << KEYBOARD_IRQ);
