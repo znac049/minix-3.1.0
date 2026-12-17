@@ -15,7 +15,7 @@
 # For MS-DOS, add "-DMS_DOS" to DEFS.  See the directory MISC/MSDOS for
 # additional info.
 
-CFLAGS = -g
+CFLAGS = -g -O
 CPPFLAGS = 
 DEFS = -DHAVE_CONFIG_H
 LDFLAGS = -stack 256k
@@ -47,12 +47,12 @@ INSTALLMAN = man
 SHELL = /bin/sh
 srcdir = .
 
-LN_S = ln
-YACC = yacc
-CC = cc
+LN_S = ln -s
+YACC = bison -y
+CC = gcc
 AR = ar
-RANLIB = :
-INSTALL = /bin/install -c
+RANLIB = ranlib
+INSTALL = /usr/bin/install -c
 INSTALL_DATA = ${INSTALL} -m 644
 INSTALL_PROGRAM = ${INSTALL}
 

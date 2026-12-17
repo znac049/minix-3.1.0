@@ -32,6 +32,17 @@ int execve(const char *path, char * const *argv, char * const *envp)
 	 * by the kernel to be used for the process to be executed.
 	 */
 
+	/* No argument or environment list: an empty one. (Reading through a
+	 * null pointer happens to give zero on the PC; on the SBC3 it gives
+	 * the start of the program's code.)
+	 */
+	{
+		static char * const empty[]= { nil };
+
+		if (argv == nil) argv= empty;
+		if (envp == nil) envp= empty;
+	}
+
 	ov= 0;			/* No overflow yet. */
 	frame_size= 0;		/* Size of the new initial stack. */
 	string_off= 0;		/* Offset to start of the strings. */

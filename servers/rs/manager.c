@@ -36,6 +36,7 @@ PUBLIC int do_start(message *m_ptr)
   enum dev_style dev_style;
   pid_t child_pid;
   char *args[MAX_ARG_COUNT+1];
+  static char *null_env[] = { NULL };		/* an empty environment */
   int s;
 
   /* Obtain command name and parameters. */
@@ -69,7 +70,7 @@ PUBLIC int do_start(message *m_ptr)
   /* Now branch for parent and child process, and check for error. */
   switch(child_pid) {					/* see fork(2) */
   case 0:						/* child process */
-      execve(command, args, NULL);			/* POSIX exec */
+      execve(command, args, null_env);			/* POSIX exec */
       report("SM", "warning, exec() failed", errno);	/* shouldn't happen */
       exit(EXEC_FAILED);				/* terminate child */
       break;
