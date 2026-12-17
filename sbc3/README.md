@@ -348,13 +348,14 @@ With the keyboard controller on SER2 (an ATmega328 running KEMOJO's IKBD
 firmware) and an ACRTC-3 video card, the board is a computer in its own
 right, as in the monitor. minixboot passes what the monitor found:
 `ikbd=1` (its `BIOS_KEYS` call works) and `acrtc=1` (it made `//con`). TTY
-then reads the ACRTC MODE jumper (input port IP5):
+then reads the ACRTC MODE jumper (input port IP5), the same way round as
+the monitor (open is "console supported", fitted "graphics only"):
 
 | Keyboard controller | ACRTC-3 | ACRTC MODE | Console | tty00 |
 |---|---|---|---|---|
 | no | either | either | SER1 | SER2, a serial line |
-| yes | yes | fitted | keyboard and screen | SER1 |
-| yes | yes | open | SER1 | keyboard and screen |
+| yes | yes | open | keyboard and screen | SER1 |
+| yes | yes | fitted | SER1 | keyboard and screen |
 | yes | no | either | SER1 | (none) |
 
 - **Keyboard** (`drivers/tty/sbc3kbd.c`, from the monitor's `ikbd.c`):

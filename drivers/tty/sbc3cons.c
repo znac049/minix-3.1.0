@@ -19,10 +19,12 @@
  * The keyboard and the screen. If the keyboard controller is on SER2
  * (sbc3kbd.c; minixboot passes ikbd=1) and there's an ACRTC-3 video card
  * (sbc3scr.c; acrtc=1), they make a terminal, as in the board's monitor:
- * with the card's ACRTC MODE jumper fitted (input port IP5) it's the
- * console, and SER1 is tty00; with it open, the console stays on SER1 and
- * the keyboard and screen are tty00. Either way, the terminals here (the
- * console, and tty00 unless it's a plain serial line on SER2) write
+ * with the card's ACRTC MODE jumper open (input port IP5; "console
+ * supported", as the monitor has it) it's the console, and SER1 is tty00
+ * (a serial line, driven by sbc3ser.c as channel B otherwise is);
+ * with it fitted ("graphics only"), the console stays on SER1 and the
+ * keyboard and screen are tty00. Either way, the terminals here (the
+ * console, and tty00 when it's the keyboard and screen) write
  * synchronously, to SER1 or the screen, and read from a buffer filled by
  * the interrupt handler: SER1's characters, or the keyboard's.
  */
@@ -189,16 +191,17 @@ PRIVATE void sbc3_config()
 /* Which terminal gets which device: see the top of the file. */
   char value[8];
   unsigned long ip;
-  int acrtc, jumper;
+  int acrtc, screen;
 
   sbc3_ikbd = env_get_param("ikbd", value, sizeof(value)) == OK
 							&& value[0] == '1';
   acrtc = env_get_param("acrtc", value, sizeof(value)) == OK
 							&& value[0] == '1';
-  jumper = sys_inb(DUART_IP, &ip) == OK && !(ip & DUART_IP_ACRTC_MODE);
+  /* The jumper open (IP5 high): the keyboard and screen are the console */
+  screen = sys_inb(DUART_IP, &ip) == OK && (ip & DUART_IP_ACRTC_MODE);
 
   if (sbc3_ikbd && acrtc) {
-	sbc3_tty00_dev = jumper ? SBC3_DEV_SER1 : SBC3_DEV_SCREEN;
+	sbc3_tty00_dev = screen ? SBC3_DEV_SER1 : SBC3_DEV_SCREEN;
   } else if (sbc3_ikbd) {
 	sbc3_tty00_dev = SBC3_DEV_NONE;		/* a keyboard, but no screen */
   } else {
