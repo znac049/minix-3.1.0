@@ -17,3 +17,8 @@ f /etc/inet.conf 644 root/inet.conf
 f /etc/hosts 644 root/hosts
 f /etc/services 644 ../../etc/services
 f /etc/protocols 644 ../../etc/protocols
+
+# mtools' drive letters: C: is the monitor's FAT partition (the first) on
+# the card in socket 0, D: on the card in socket 1 (mdir C:, mcopy C:/x .)
+l /dev/dosC /dev/c0d0p0
+l /dev/dosD /dev/c0d1p0

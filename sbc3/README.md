@@ -745,3 +745,38 @@ untested: they run only on the board.
 - `psip_select()` in inet (so `ppp` could be one process).
 - PAP and CHAP: the router doesn't ask, and nothing else does yet.
 - Ethernet: when there's an adapter, inet's `eth` side and a driver.
+
+## Stage 11: FAT file systems (mtools)
+
+Minix can't mount a FAT file system, but mtools (`commands/i386/mtools-3.9.7`,
+in Minix's sources) reads and writes one from user space: FAT12, 16 and 32,
+with long names. It's on the CF root, in `/usr/bin`: `mtools` and its
+commands, links to it (`mdir`, `mcopy`, `mdel`, `mmd`, `mrd`, `mren`,
+`mtype`, `mattrib`, `minfo`, `mformat`, `mlabel` ...).
+
+The drives: `C:` is the monitor's FAT partition on the card in socket 0
+(`/dev/dosC`, a link to `/dev/c0d0p0`), `D:` the card in socket 1
+(`/dev/dosD`, `/dev/c0d1p0`). Any other device works by name (`c0d0p2:`
+is `/dev/c0d0p2`), or link it to `/dev/dosX` for a drive letter `X:`
+(upper case):
+
+```
+mdir C:/boot
+mcopy C:/boot/minix.img /tmp
+mcopy notes.txt "C:/A long name.txt"
+mcopy -t C:/readme.txt .          (-t: DOS text, CR-LF, to Unix's LF)
+mdel C:/old.img
+```
+
+Built as Minix's own Makefile builds it (`-DOS_Minix -DNO_CONFIG`: no
+`/etc/mtools.conf`, the drives are the `/dev/dosX` links), with 2 MB for
+its stack and heap: it keeps the FAT in memory, a few hundred KB for a big
+FAT32 partition (`chmem` for more). Minix's `lseek()` reaches 4 GB, so
+that's the largest partition it can use.
+
+Tested on the build host, built the same way for m68k Linux (big-endian,
+under qemu), on FAT12, FAT16 and FAT32 images made by Linux's `mkfs.vfat`
+and filled by its mtools: it lists them (long names too), reads every file
+back exactly (3 MB included), and what it writes (files, directories, long
+names) Linux's mtools reads back exactly, and `fsck.vfat` finds nothing
+wrong.

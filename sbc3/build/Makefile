@@ -134,6 +134,26 @@ tcpd_CFLAGS = -DPARANOID=0
 USR_BIG	+= ppp telnet ftp urlget telnetd ftpd rlogind
 USR_BIG_LINKS += httpget:urlget ftpget:urlget
 ppp_SRCS = $(C)/sbc3/ppp.c
+
+# mtools (commands/i386/mtools-3.9.7): FAT 12, 16 and 32 file systems, and
+# long names, from user space (Minix can't mount them). One program, its
+# commands links to it. Its FAT is held in memory: a big FAT32 partition's
+# takes a few hundred KB.
+MT	= $(C)/i386/mtools-3.9.7
+USR_BIG	+= mtools
+mtools_SRCS = $(addprefix $(MT)/,buffer.c config.c copyfile.c devices.c \
+	  dirCache.c directory.c direntry.c expand.c fat.c fat_free.c file.c \
+	  file_name.c file_read.c filter.c floppyd_io.c force_io.c hash.c init.c \
+	  llong.c match.c mainloop.c mattrib.c mbadblocks.c mcat.c mcd.c mcopy.c \
+	  mdel.c mdir.c mdoctorfat.c mdu.c mformat.c minfo.c misc.c missFuncs.c \
+	  mk_direntry.c mlabel.c mmd.c mmount.c mmove.c mpartition.c mshowfat.c \
+	  mtools.c patchlevel.c plain_io.c precmd.c privileges.c scsi.c signal.c \
+	  stream.c streamcache.c subdir.c unixdir.c toupper.c tty.c vfat.c xdf_io.c)
+mtools_CFLAGS = -DHAVE_CONFIG_H -DNO_CONFIG -DOS_Minix
+mtools_STACK = 2097152
+USR_BIG_LINKS += $(foreach l,mattrib mcat mcd mcopy mdel mdeltree mdir mdu \
+	  mformat minfo mlabel mmd mmount mmove mpartition mrd mread mren mtype \
+	  mtoolstest mshowfat mbadblocks mzip,$(l):mtools)
 telnet_SRCS = $(addprefix $(C)/telnet/,ttn.c ttn_conf.c)
 ftp_SRCS = $(addprefix $(C)/ftp/,ftp.c local.c file.c other.c net.c)
 urlget_SRCS = $(addprefix $(C)/urlget/,urlget.c net.c)
