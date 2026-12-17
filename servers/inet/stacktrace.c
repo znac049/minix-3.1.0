@@ -8,6 +8,13 @@ Copyright 1995 Philip Homburg
 
 #include "inet.h"
 
+#if _MINIX_CHIP != _CHIP_INTEL
+/* Built without frame pointers, and get_bp() is Intel's: no trace here */
+PUBLIC void stacktrace()
+{
+	printf("(no stack trace)\n");
+}
+#else
 PUBLIC void stacktrace()
 {
 	typedef unsigned int reg_t;
@@ -29,6 +36,7 @@ PUBLIC void stacktrace()
 	}
 	printf("\n");
 }
+#endif
 
 /*
  * $PchId: stacktrace.c,v 1.6 1996/05/07 21:11:34 philip Exp $

@@ -75,7 +75,7 @@ BIN_SIMPLE = cat chmod cp date df env fsck getty grep head intr kill login ls \
 	  mkdir mkfs mknod mount od passwd printenv printf printroot pwd readall \
 	  rmdir sed sleep sort stty su sync tail touch umount uname update wc
 BIN_IBM	= part partition repartition	# from commands/ibm: partition tables
-BIN	= sh halt $(BIN_SIMPLE) $(BIN_IBM)
+BIN	= sh halt service $(BIN_SIMPLE) $(BIN_IBM)
 BIN_LINKS = reboot:halt ln:cp mv:cp rm:cp
 # and on both: getty runs /usr/bin/login, and crypt() runs /usr/lib/pwdauth
 LIB_SIMPLE = pwdauth
@@ -111,7 +111,40 @@ endif
 USR_BIG	+= $(CC_TOOLS)
 vbcc_NAME = vbccm68k
 
-COMMANDS = $(BIN) $(LIB_SIMPLE) $(USR_SIMPLE) $(USR_BIG)
+# ---- the network: the inet server, in /usr/sbin, started by /etc/rc with
+# service (in /bin); the network library is in libc (lib/ip). PPP is ppp,
+# from commands/sbc3, over a serial line to inet's psip0 interface.
+SBIN	= inet
+inet_SRCS = $(addprefix $(TOP)/servers/inet/,buf.c clock.c inet.c inet_config.c \
+	  mnx_eth.c mq.c qp.c sr.c stacktrace.c sha2.c version.c \
+	  minix3/queryparam.c) \
+	  $(addprefix $(TOP)/servers/inet/generic/,udp.c arp.c eth.c event.c \
+	  icmp.c io.c ip.c ip_ioctl.c ip_lib.c ip_read.c ip_write.c ipr.c \
+	  rand256.c tcp.c tcp_lib.c tcp_recv.c tcp_send.c ip_eth.c ip_ps.c psip.c)
+inet_CFLAGS = -I$(TOP)/servers/inet
+inet_LIBS = -lsys -lsysutil
+service_SRCS = $(TOP)/servers/rs/service.c
+service_LIBS = -lsys
+# Network commands in /usr/bin (from commands/simple, and their own
+# directories), and the servers that tcpd starts (in.*)
+NET_SIMPLE = add_route finger host hostaddr ifconfig in.fingerd in.rshd \
+	  nonamed ping pr_routes rcp rdate rget rlogin rsh tcpd
+USR_SIMPLE += $(NET_SIMPLE)
+tcpd_CFLAGS = -DPARANOID=0
+USR_BIG	+= ppp telnet ftp urlget telnetd ftpd rlogind
+USR_BIG_LINKS += httpget:urlget ftpget:urlget
+ppp_SRCS = $(C)/sbc3/ppp.c
+telnet_SRCS = $(addprefix $(C)/telnet/,ttn.c ttn_conf.c)
+ftp_SRCS = $(addprefix $(C)/ftp/,ftp.c local.c file.c other.c net.c)
+urlget_SRCS = $(addprefix $(C)/urlget/,urlget.c net.c)
+telnetd_SRCS = $(addprefix $(C)/telnetd/,main.c telnet.c term.c pty.c wtmp.c)
+telnetd_NAME = in.telnetd
+ftpd_SRCS = $(addprefix $(C)/ftpd200/,ftpd.c access.c file.c net.c)
+ftpd_NAME = in.ftpd
+rlogind_SRCS = $(addprefix $(C)/rlogind/,rlogind.c setup.c)
+rlogind_NAME = in.rlogind
+
+COMMANDS = $(BIN) $(LIB_SIMPLE) $(USR_SIMPLE) $(USR_BIG) $(SBIN)
 
 halt_SRCS = $(TOP)/commands/reboot/halt.c $(TOP)/commands/reboot/log.c
 $(foreach c,$(BIN_SIMPLE) $(LIB_SIMPLE) $(USR_SIMPLE),$(eval $(c)_SRCS = $(TOP)/commands/simple/$(c).c))
@@ -293,7 +326,8 @@ $(O)/usrbin.proto: Makefile
 	@mkdir -p $(O)
 	( $(call proto_files,/usr/bin,$(USR_SIMPLE)) $(call proto_links,/usr/bin,$(USR_LINKS)) \
 	  $(foreach c,$(USR_BIG),echo "f /usr/bin/$(or $($(c)_NAME),$(c)) 755 $(O)/$(c).aout";) \
-	  $(call proto_links,/usr/bin,$(USR_BIG_LINKS)) ) > $@
+	  $(call proto_links,/usr/bin,$(USR_BIG_LINKS)) \
+	  $(call proto_files,/usr/sbin,$(SBIN)) ) > $@
 
 root.img: root.proto $(O)/bin.proto $(addprefix $(O)/,$(addsuffix .aout,$(BIN) $(LIB_SIMPLE))) $(ETCFILES) $(TOOLS)/mkfs68
 	cat root.proto $(O)/bin.proto > $(O)/root.proto

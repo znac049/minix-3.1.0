@@ -97,6 +97,11 @@ _PROTOTYPE( int do_abort, (message *m_ptr) );
 #define do_abort do_unused
 #endif
 
+_PROTOTYPE( int do_serial, (message *m_ptr) );	/* SBC3: sbc3rx.c */
+#if (CHIP != M68000)
+#define do_serial do_unused
+#endif
+
 _PROTOTYPE( int do_getinfo, (message *m_ptr) );
 #if ! USE_GETINFO
 #define do_getinfo do_unused

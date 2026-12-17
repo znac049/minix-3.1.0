@@ -1,0 +1,16 @@
+--- drivers/tty/sbc3cons.c
++++ drivers/tty/sbc3cons.c
+@@ -20,10 +20,11 @@
+  * (sbc3kbd.c; minixboot passes ikbd=1) and there's an ACRTC-3 video card
+  * (sbc3scr.c; acrtc=1), they make a terminal, as in the board's monitor:
+  * with the card's ACRTC MODE jumper open (input port IP5; "console
+- * supported", as the monitor has it) it's the console, and SER1 is tty00;
++ * supported", as the monitor has it) it's the console, and SER1 is tty00
++ * (a serial line, driven by sbc3ser.c as channel B otherwise is);
+  * with it fitted ("graphics only"), the console stays on SER1 and the
+  * keyboard and screen are tty00. Either way, the terminals here (the
+- * console, and tty00 unless it's a plain serial line on SER2) write
++ * console, and tty00 when it's the keyboard and screen) write
+  * synchronously, to SER1 or the screen, and read from a buffer filled by
+  * the interrupt handler: SER1's characters, or the keyboard's.
+  */

@@ -10,10 +10,14 @@
 /* 68681 DUART: register n at DUART_BASE + 2n */
 #define DUART_BASE	0xAD0001L
 #define DUART_REG(n)	(DUART_BASE + 2 * (n))
+#define DUART_MRA	DUART_REG(0)	/* mode registers 1 and 2, channel A */
 #define DUART_SRA	DUART_REG(1)	/* status, channel A (read) */
+#define DUART_CSRA	DUART_REG(1)	/* clock select, channel A (write) */
+#define DUART_CRA	DUART_REG(2)	/* command, channel A (write) */
 #define DUART_TBA	DUART_REG(3)	/* transmit, channel A (write) */
 #define DUART_RBA	DUART_REG(3)	/* receive, channel A (read) */
 #define DUART_IMR	DUART_REG(5)	/* interrupt mask (write) */
+#define DUART_ISR	DUART_REG(5)	/* interrupt status (read) */
 #define DUART_IVR	DUART_REG(12)	/* interrupt vector */
 #define DUART_CUR	DUART_REG(6)	/* counter, high byte (read) */
 #define DUART_CTUR	DUART_REG(6)	/* counter preset, high byte (write) */
@@ -33,6 +37,7 @@
 #define DUART_SR_RXRDY	0x01
 #define DUART_SR_TXRDY	0x04
 #define DUART_SR_ERRORS	0xF0		/* break, framing, parity, overrun */
+#define DUART_SR_OVERRUN 0x10
 #define DUART_IMR_TXRDYA 0x01		/* interrupt mask bits */
 #define DUART_IMR_RXRDYA 0x02
 #define DUART_IMR_TXRDYB 0x10

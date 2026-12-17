@@ -27,5 +27,17 @@ down)
 
 	# Write cached blocks to the disk every 30 seconds.
 	update &
+
+	# The network server, if this root has it (the CF root): inet sets up
+	# /etc/inet.conf's interfaces, and their /dev/ip, /dev/tcp ... PPP
+	# (ppp) connects psip0 to a serial line.
+	if [ -x /usr/sbin/inet -a -f /etc/inet.conf ]
+	then
+		echo "Starting the network server (inet)."
+		service up /usr/sbin/inet
+
+		# Local network setup, such as "ppp -p /dev/tty00 &"
+		test -f /etc/rc.net && . /etc/rc.net
+	fi
 	;;
 esac

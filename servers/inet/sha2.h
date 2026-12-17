@@ -72,9 +72,14 @@ typedef u64_t u_int64_t;	/* 8-bytes (64-bits) */
 #define NO_64BIT	1
 #define MINIX_64BIT	1
 
-#define SHA2_BYTE_ORDER		0x04030201
 #define SHA2_LITTLE_ENDIAN	0x04030201
 #define SHA2_BIG_ENDIAN		0x01020204
+#include <minix/sys_config.h>
+#if _MINIX_CHIP == _CHIP_INTEL
+#define SHA2_BYTE_ORDER		SHA2_LITTLE_ENDIAN
+#else
+#define SHA2_BYTE_ORDER		SHA2_BIG_ENDIAN	/* the 68000 and SPARC */
+#endif
 #define bcopy(s,d,l)	(memmove((d),(s),(l)))
 #define bzero(d,l)	(memset((d),'\0',(l)))
 #endif

@@ -167,6 +167,9 @@ PRIVATE void initialize(void)
   /* System control. */
   map(SYS_ABORT, do_abort);		/* abort MINIX */
   map(SYS_GETINFO, do_getinfo); 	/* request system information */ 
+
+  /* The SBC3's serial line: received bytes, buffered by the kernel. */
+  map(SYS_SERIAL, do_serial);
 }
 
 /*===========================================================================*

@@ -36,7 +36,9 @@ PRIVATE void (*irq_mask[NR_IRQ_VECTORS])(int masked) = {
 
 /* The 68681's interrupt mask register, as its driver last set it. The
  * register itself holds this while the IRQ is enabled, and 0 while it is
- * masked. (Its driver writes it with sys_outb(); see do_devio.)
+ * masked. (Its driver writes it with sys_outb(); see do_devio.) Except the
+ * serial line's receive interrupt, while the kernel receives for it
+ * (sbc3rx.c): that's on whenever sbc3rx_imr() says, masked or not.
  */
 PRIVATE unsigned duart_imr;
 
@@ -76,6 +78,20 @@ unsigned vec_nr;
   } else {
 	kprintf("interrupt through unexpected vector %d\n", vec_nr);
 	return;
+  }
+
+  if (irq == DUART_IRQ && sbc3rx_owned()) {
+	/* The serial line's received bytes are ours (sbc3rx.c). Wake TTY
+	 * for them, or for anything else it asked for; not while it has
+	 * the IRQ masked (it collects again when it enables it), or before
+	 * it has a handler.
+	 */
+	int took = sbc3rx_service();
+
+	if ((irq_masked & (1 << DUART_IRQ)) || irq_handlers[irq] == NULL)
+		return;
+	if (!took && !(io_read(DUART_ISR, DIO_BYTE) & duart_imr
+						& ~sbc3rx_owned())) return;
   }
 
   if (irq_handlers[irq] == NULL) {
@@ -220,8 +236,13 @@ int masked;
 PRIVATE void duart_mask(masked)
 int masked;
 {
-/* The DUART: its interrupt mask register enables or disables everything. */
-  io_write(DUART_IMR, DIO_BYTE, masked ? 0 : duart_imr);
+/* The DUART: its interrupt mask register enables or disables everything,
+ * but the kernel's own receive interrupt (sbc3rx.c).
+ */
+  unsigned imr = sbc3rx_imr();
+
+  if (!masked) imr |= duart_imr & ~sbc3rx_owned();
+  io_write(DUART_IMR, DIO_BYTE, imr);
 }
 
 PUBLIC void duart_set_imr(value)
@@ -233,7 +254,16 @@ unsigned value;
   unsigned sr = intr_save();
 
   duart_imr = value & 0xFF;
-  if (! (irq_masked & (1 << DUART_IRQ))) io_write(DUART_IMR, DIO_BYTE, duart_imr);
+  duart_mask((irq_masked & (1 << DUART_IRQ)) != 0);
+  intr_restore(sr);
+}
+
+PUBLIC void duart_update_imr()
+{
+/* sbc3rx.c's interrupt bit has changed: write the mask again. */
+  unsigned sr = intr_save();
+
+  duart_mask((irq_masked & (1 << DUART_IRQ)) != 0);
   intr_restore(sr);
 }
 

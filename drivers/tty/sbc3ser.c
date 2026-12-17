@@ -1,5 +1,6 @@
-/* sbc3ser.c - the second serial line of the Mega-Micros SBC3: channel B of
- * the 68681 DUART, /dev/tty00. It takes the place of rs232.c on the PC,
+/* sbc3ser.c - the serial line /dev/tty00 of the Mega-Micros SBC3: channel B
+ * of the 68681 DUART (SER2), or channel A (SER1) when the keyboard and screen
+ * are the console (sbc3cons.c). It takes the place of rs232.c on the PC,
  * providing the same entry points to tty.c.
  *
  * Input and output are interrupt driven. The DUART has one interrupt line
@@ -20,8 +21,14 @@
  * console's speed never changes. Other speeds are refused (the line stays
  * as it was). Character size, parity and stop bits can be changed freely.
  *
- * Modem control: RTS (output port OP1) is asserted all the time, and there
- * is no carrier detect, so the line acts as if CLOCAL were always set.
+ * Receiving is the kernel's (kernel/sbc3rx.c): it takes each byte from the
+ * DUART at interrupt time into a 4 KB buffer, which we collect from with
+ * sys_serial(), as the monitor does; TTY, a process, might come too late
+ * for the DUART's three-byte FIFO. The kernel drives RTS (OP0 for channel
+ * A, OP1 for B) as the monitor does too: off when its buffer is 3/4 full,
+ * on again at 1/4, with the DUART's own RTS control off. When our buffer
+ * is full we just stop collecting. Nothing watches CTS, and there is no
+ * carrier detect, so the line acts as if CLOCAL were always set.
  *
  * Unless SER2 is the keyboard controller (sbc3kbd.c; see sbc3cons.c): then
  * it runs at 9600 baud, what it receives goes to the keyboard decoder, and
@@ -54,11 +61,12 @@
 #define CR_SET_EXT_TX	0xA0
 #define CR_CLEAR_EXT_TX	0xB0
 
-#define OP_RTSB		0x02		/* output port bit: RTS, channel B */
+#define OP_RTSA		0x01		/* output port bits: RTS, channel A */
+#define OP_RTSB		0x02		/* and B */
 #define IP_XR68C681	0x04		/* input port jumper (low when fitted) */
 
-#define RS_IBUFSIZE	256		/* input buffer */
-#define RS_OBUFSIZE	512		/* output buffer */
+#define RS_IBUFSIZE	1024		/* input buffer */
+#define RS_OBUFSIZE	1024		/* output buffer */
 
 /* The DUART's speeds, as the monitor knows them (mega-dos/devices/duart.c):
  * four tables of the 13 clock select codes 0 to 12, at a 3.6864 MHz clock.
@@ -87,6 +95,10 @@ PRIVATE struct speed {
 
 PRIVATE struct {
   tty_t *tty;
+  char *name;			/* "SER1" or "SER2" */
+  long sr, rb, tb, cr, mr, csr;	/* the channel's registers */
+  unsigned imr_rx, imr_tx;	/* its interrupt mask bits */
+  unsigned op_rts;		/* its RTS output port bit */
   int xr;			/* an XR68C681 */
   int doubled;			/* clock doubled */
   int acr7;			/* the console's ACR bit 7, which we keep */
@@ -111,6 +123,7 @@ FORWARD _PROTOTYPE( int rs_read, (tty_t *tp, int try)			);
 FORWARD _PROTOTYPE( int rs_break, (tty_t *tp, int try)			);
 FORWARD _PROTOTYPE( int rs_close, (tty_t *tp, int try)			);
 FORWARD _PROTOTYPE( void rs_ostart, (void)				);
+FORWARD _PROTOTYPE( void rs_rx, (void)					);
 FORWARD _PROTOTYPE( int find_speed, (long baud, int *table, int *code)	);
 FORWARD _PROTOTYPE( int clock_doubled, (void)				);
 FORWARD _PROTOTYPE( unsigned inb, (long port)				);
@@ -184,7 +197,7 @@ PRIVATE int clock_doubled()
 PUBLIC void rs_init(tp)
 tty_t *tp;
 {
-/* Set channel B up as /dev/tty00. */
+/* Set channel B, or A, up as /dev/tty00. */
   long console_baud, line_baud;
   int t, c, i;
   unsigned long ch;
@@ -219,9 +232,16 @@ tty_t *tp;
 
   switch (sbc3_tty00_dev) {
   case SBC3_DEV_SER1:
+	/* The keyboard and screen are the console (sbc3cons.c, which
+	 * leaves channel A to us): SER1 is a serial line.
+	 */
 	printf("Console: keyboard and screen; tty00: SER1\n");
-	sbc3_attach(tp, SBC3_DEV_SER1);
-	return;
+	rs.name = "SER1";
+	rs.sr = DUART_SRA; rs.rb = DUART_RBA; rs.tb = DUART_TBA;
+	rs.cr = DUART_CRA; rs.mr = DUART_MRA; rs.csr = DUART_CSRA;
+	rs.imr_rx = DUART_IMR_RXRDYA; rs.imr_tx = DUART_IMR_TXRDYA;
+	rs.op_rts = OP_RTSA;
+	break;
   case SBC3_DEV_SCREEN:
 	printf("Console: SER1; tty00: keyboard and screen\n");
 	sbc3_attach(tp, SBC3_DEV_SCREEN);
@@ -229,8 +249,15 @@ tty_t *tp;
   case SBC3_DEV_NONE:
 	printf("tty00: SER2 is the keyboard, but there's no screen for it\n");
 	return;
+  default:
+	rs.name = "SER2";		/* SER2, a serial line */
+	rs.sr = DUART_SRB; rs.rb = DUART_RBB; rs.tb = DUART_TBB;
+	rs.cr = DUART_CRB; rs.mr = DUART_MRB; rs.csr = DUART_CSRB;
+	rs.imr_rx = DUART_IMR_RXRDYB; rs.imr_tx = DUART_IMR_TXRDYB;
+	rs.op_rts = OP_RTSB;
+	break;
   }
-  rs.tty = tp;				/* SER2, a serial line */
+  rs.tty = tp;
 
   /* Tell TTY what the line is: the nearest termios speed. */
   rs.speed = B9600;
@@ -240,10 +267,14 @@ tty_t *tp;
   tp->tty_termios.c_ispeed = tp->tty_termios.c_ospeed = rs.speed;
   tp->tty_termios.c_cflag |= CLOCAL;		/* there's no carrier */
 
-  /* Throw away anything already received, assert RTS. */
-  while (inb(DUART_SRB) & DUART_SR_RXRDY) sys_inb(DUART_RBB, &ch);
-  sys_outb(DUART_CRB, CR_RESET_ERROR);
-  sys_outb(DUART_OPR_SET, OP_RTSB);
+  /* Throw away anything already received, and hand receiving (and RTS)
+   * to the kernel.
+   */
+  while (inb(rs.sr) & DUART_SR_RXRDY) sys_inb(rs.rb, &ch);
+  sys_outb(rs.cr, CR_RESET_ERROR);
+  rs_config(tp);
+  if ((i = sys_serial(SER_START, rs.op_rts == OP_RTSA ? 0 : 1, NULL, 0)) < 0)
+	panic("TTY", "the kernel won't receive for tty00", i);
 
   tp->tty_devread = rs_read;
   tp->tty_devwrite = rs_write;
@@ -254,11 +285,9 @@ tty_t *tp;
   tp->tty_break = rs_break;
   tp->tty_close = rs_close;
 
-  duart_imr_bits(DUART_IMR_RXRDYB, 0);		/* receive interrupts */
-
-  printf("tty00: DUART channel B, %s at %s MHz, %ld baud\n",
-	rs.xr ? "XR68C681" : "68681", rs.doubled ? "7.3728" : "3.6864",
-	line_baud);
+  printf("tty00: %s, DUART channel %c, %s at %s MHz, %ld baud\n", rs.name,
+	rs.op_rts == OP_RTSA ? 'A' : 'B', rs.xr ? "XR68C681" : "68681",
+	rs.doubled ? "7.3728" : "3.6864", line_baud);
 }
 
 /*===========================================================================*
@@ -277,36 +306,58 @@ message *m;
  *===========================================================================*/
 PUBLIC void rs_service()
 {
-/* The DUART has interrupted: take what channel B received, and give it
- * more to send. Called with the DUART's interrupt masked.
+/* The DUART has interrupted: give the keyboard controller's bytes to the
+ * decoder, take what the serial line received, and give it more to send.
+ * Called with the DUART's interrupt masked.
  */
   unsigned long sr, c;
-  tty_t *tp = rs.tty;
 
   if (sbc3_ikbd) {
-	/* The keyboard controller: its bytes go to the decoder. */
+	/* The keyboard controller, on SER2. */
 	while (sys_inb(DUART_SRB, &sr) == OK && (sr & DUART_SR_RXRDY)) {
 		sys_inb(DUART_RBB, &c);
 		if (sr & DUART_SR_ERRORS) sys_outb(DUART_CRB, CR_RESET_ERROR);
 		else ikbd_rx(c);
 	}
-	return;
   }
-  if (tp == NULL) return;
+  if (rs.tty == NULL) return;		/* no serial line */
 
-  while (sys_inb(DUART_SRB, &sr) == OK && (sr & DUART_SR_RXRDY)) {
-	sys_inb(DUART_RBB, &c);
-	if (sr & DUART_SR_ERRORS) sys_outb(DUART_CRB, CR_RESET_ERROR);
-	if (rs.icount < RS_IBUFSIZE) {
-		rs.ibuf[rs.ihead] = c;
-		rs.ihead = (rs.ihead + 1) % RS_IBUFSIZE;
-		rs.icount++;
-	}
+  rs_rx();
+  if (rs.txirq) rs_ostart();
+}
+
+/*===========================================================================*
+ *				rs_collect				     *
+ *===========================================================================*/
+PUBLIC void rs_collect()
+{
+/* The DUART's interrupt has just been enabled again: collect what the
+ * kernel received while it was masked (it doesn't wake us for that).
+ */
+  if (rs.tty != NULL) rs_rx();
+}
+
+/*===========================================================================*
+ *				rs_rx					     *
+ *===========================================================================*/
+PRIVATE void rs_rx()
+{
+/* Collect what the kernel has received, while there's room for it. (When
+ * there isn't, it waits in the kernel, whose RTS stops the sender.)
+ */
+  tty_t *tp = rs.tty;
+  int n, room;
+
+  while ((room = RS_IBUFSIZE - rs.icount) > 0) {
+	n = RS_IBUFSIZE - rs.ihead;		/* without wrapping */
+	if (n > room) n = room;
+	n = sys_serial(SER_READ, 0, &rs.ibuf[rs.ihead], (long) n);
+	if (n <= 0) break;
+	rs.ihead = (rs.ihead + n) % RS_IBUFSIZE;
+	rs.icount += n;
 	tp->tty_events = 1;
   }
   if (rs.icount > 0 && (tp->tty_select_ops & SEL_RD)) select_retry(tp);
-
-  if (rs.txirq) rs_ostart();
 }
 
 /*===========================================================================*
@@ -333,18 +384,18 @@ PRIVATE void rs_ostart()
   unsigned long sr;
   tty_t *tp = rs.tty;
 
-  while (rs.ocount > 0 && sys_inb(DUART_SRB, &sr) == OK
+  while (rs.ocount > 0 && sys_inb(rs.sr, &sr) == OK
 						&& (sr & DUART_SR_TXRDY)) {
-	sys_outb(DUART_TBB, rs.obuf[rs.otail]);
+	sys_outb(rs.tb, rs.obuf[rs.otail]);
 	rs.otail = (rs.otail + 1) % RS_OBUFSIZE;
 	rs.ocount--;
   }
 
   if (rs.ocount > 0) {
-	if (!rs.txirq) duart_imr_bits(DUART_IMR_TXRDYB, 0);
+	if (!rs.txirq) duart_imr_bits(rs.imr_tx, 0);
 	rs.txirq = TRUE;
   } else {
-	if (rs.txirq) duart_imr_bits(0, DUART_IMR_TXRDYB);
+	if (rs.txirq) duart_imr_bits(0, rs.imr_tx);
 	rs.txirq = FALSE;
 	tp->tty_events = 1;		/* room for more, or drained */
 	if (tp->tty_select_ops & SEL_WR) select_retry(tp);
@@ -462,17 +513,17 @@ tty_t *tp;
 	t = -2;
 	if (baud != 0 && find_speed(baud, &t, &c)) {
 		if (t >= 2) {
-			sys_outb(DUART_CRB, CR_SET_EXT_RX);
-			sys_outb(DUART_CRB, CR_SET_EXT_TX);
+			sys_outb(rs.cr, CR_SET_EXT_RX);
+			sys_outb(rs.cr, CR_SET_EXT_TX);
 		} else if (rs.xr) {
-			sys_outb(DUART_CRB, CR_CLEAR_EXT_RX);
-			sys_outb(DUART_CRB, CR_CLEAR_EXT_TX);
+			sys_outb(rs.cr, CR_CLEAR_EXT_RX);
+			sys_outb(rs.cr, CR_CLEAR_EXT_TX);
 		}
-		sys_outb(DUART_CSRB, (c << 4) | c);
+		sys_outb(rs.csr, (c << 4) | c);
 		rs.speed = tc->c_ospeed;
 	} else {
-		printf("tty00: can't do %ld baud with the console's speed\n",
-			baud);
+		printf("tty00: %s can't do %ld baud with the console's speed\n",
+			rs.name, baud);
 	}
 	tc->c_ispeed = tc->c_ospeed = rs.speed;
   }
@@ -484,13 +535,13 @@ tty_t *tp;
   case CS7: bits = 7; break;
   default:  bits = 8; break;
   }
-  mr1 = MR1_BITS(bits);
+  mr1 = MR1_BITS(bits);		/* (RTS is the kernel's: no RxRTS) */
   if (!(tc->c_cflag & PARENB)) mr1 |= MR1_NO_PARITY;
   else if (tc->c_cflag & PARODD) mr1 |= MR1_ODD_PARITY;
   mr2 = (tc->c_cflag & CSTOPB) ? MR2_2_STOP : MR2_1_STOP;
-  sys_outb(DUART_CRB, CR_RESET_MR_PTR);
-  sys_outb(DUART_MRB, mr1);
-  sys_outb(DUART_MRB, mr2);
+  sys_outb(rs.cr, CR_RESET_MR_PTR);
+  sys_outb(rs.mr, mr1);
+  sys_outb(rs.mr, mr2);
 
   tc->c_cflag |= CLOCAL;		/* still no carrier */
 }
@@ -504,6 +555,7 @@ int try;
 {
   rs.icount = 0;
   rs.itail = rs.ihead;
+  (void) sys_serial(SER_FLUSH, 0, NULL, 0);
   return 0;
 }
 
@@ -516,7 +568,7 @@ int try;
 {
   rs.ocount = 0;
   rs.otail = rs.ohead;
-  if (rs.txirq) duart_imr_bits(0, DUART_IMR_TXRDYB);
+  if (rs.txirq) duart_imr_bits(0, rs.imr_tx);
   rs.txirq = FALSE;
   return 0;
 }
@@ -540,6 +592,8 @@ int try;
 	rs.itail = (rs.itail + count) % RS_IBUFSIZE;
 	rs.icount -= count;
   }
+
+  rs_rx();			/* there's room: collect more */
   return 1;
 }
 
@@ -551,9 +605,9 @@ tty_t *tp;
 int try;
 {
 /* Send a break: 0.4 seconds of it. */
-  sys_outb(DUART_CRB, CR_START_BREAK);
+  sys_outb(rs.cr, CR_START_BREAK);
   tickdelay(HZ * 4 / 10);
-  sys_outb(DUART_CRB, CR_STOP_BREAK);
+  sys_outb(rs.cr, CR_STOP_BREAK);
   return 0;
 }
 

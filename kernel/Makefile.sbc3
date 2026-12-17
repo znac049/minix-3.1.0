@@ -25,7 +25,7 @@ O	= obj68030
 # mpx68030.o first: it holds the entry point (.text.head)
 HEAD	= $(O)/mpx68030.o
 OBJS	= $(O)/klib68030.o $(O)/start.o $(O)/sbc3.o $(O)/table.o \
-	  $(O)/main.o $(O)/proc.o $(O)/intr68030.o $(O)/exception.o \
+	  $(O)/main.o $(O)/proc.o $(O)/intr68030.o $(O)/sbc3rx.o $(O)/exception.o \
 	  $(O)/system.o $(O)/clock.o $(O)/utility.o $(O)/debug.o \
 	  $(O)/klibc68030.o $(O)/_ipc.o \
 	  $(O)/tmrs_clr.o $(O)/tmrs_exp.o $(O)/tmrs_set.o

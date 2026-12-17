@@ -1,0 +1,5 @@
+# /etc/hosts - names for addresses, used before DNS
+127.0.0.1	localhost
+# The PPP link to the WT32-ETH01 router: the router, and us
+10.42.0.1	router
+10.42.0.2	sbc3

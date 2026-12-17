@@ -1,6 +1,8 @@
 # /etc/ttytab - terminals: name, type (for $TERM), getty command
 # The console is DUART channel A, usually a terminal emulator: a VT100.
-# tty00 is channel B. (If the WT32 network bridge is on channel B, put a
-# '#' in front of its line: a login prompt would mean nothing to it.)
+# tty00 is channel B; or SER1 when the keyboard and screen are the console.
+# Put a '#' in front of tty00's line if it isn't a terminal: the WT32
+# network bridge on channel B, or a PPP link (ppp /dev/tty00). A login
+# prompt would mean nothing to them, and getty would compete for the line.
 console		vt100		getty
 tty00		vt100		getty

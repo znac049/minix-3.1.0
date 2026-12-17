@@ -600,6 +600,12 @@ void SHA256_Final(sha2_byte digest[], SHA256_CTX* context) {
 #if SHA2_BYTE_ORDER == SHA2_LITTLE_ENDIAN
 		/* Convert FROM host byte order */
 		REVERSE64(context->bitcount,context->bitcount);
+#elif MINIX_64BIT
+		/* u64_t is the low word, then the high one: the count is
+		 * stored below as a big-endian 64-bit number, high word first
+		 */
+		context->bitcount= make64(ex64hi(context->bitcount),
+			ex64lo(context->bitcount));
 #endif
 		if (usedspace > 0) {
 			/* Begin padding with a 1 bit: */

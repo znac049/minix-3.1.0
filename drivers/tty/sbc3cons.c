@@ -332,18 +332,22 @@ PUBLIC void kbd_interrupt(m_ptr)
 message *m_ptr;
 {
 /* The DUART has received something: empty its receive FIFO into ibuf, then
- * let it interrupt again.
+ * let it interrupt again. (Unless SER1 is tty00, a serial line: then
+ * sbc3ser.c's rs_service() looks after channel A, as it does B.)
  */
   unsigned long sr, c;
 
-  while (sys_inb(DUART_SRA, &sr) == OK && (sr & SR_RXRDY)) {
+  while (ser1_tty != NULL && sys_inb(DUART_SRA, &sr) == OK && (sr & SR_RXRDY)) {
 	sys_inb(DUART_RBA, &c);
 	in_put(&in_ser1, ser1_tty, c);
   }
 #if NR_RS_LINES > 0
-  rs_service();				/* and channel B */
+  rs_service();				/* and the serial line, tty00 */
 #endif
   sys_irqenable(&irq_hook_id);
+#if NR_RS_LINES > 0
+  rs_collect();				/* what came while it was masked */
+#endif
 }
 
 /*===========================================================================*
@@ -438,7 +442,8 @@ PUBLIC void kb_init_once(void)
   if ((s = sys_irqsetpolicy(KEYBOARD_IRQ, 0, &irq_hook_id)) != OK)
 	panic("TTY", "Couldn't set DUART IRQ policy", s);
   sys_outb(DUART_IVR, DUART_VECTOR);
-  duart_imr_bits(DUART_IMR_RXRDYA, 0);		/* the mask when enabled */
+  if (ser1_tty != NULL)				/* (else the kernel's) */
+	duart_imr_bits(DUART_IMR_RXRDYA, 0);	/* the mask when enabled */
   if ((s = sys_irqenable(&irq_hook_id)) != OK)
 	panic("TTY", "Couldn't enable DUART IRQ", s);
   kbd_irq_set |= (1 << KEYBOARD_IRQ);

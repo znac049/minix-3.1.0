@@ -182,6 +182,7 @@ _PROTOTYPE( void sbc3_attach, (struct tty *tp, int dev)			);
 _PROTOTYPE( void kbd_put, (int c)					);
 /* sbc3ser.c */
 _PROTOTYPE( void rs_service, (void)					);
+_PROTOTYPE( void rs_collect, (void)					);
 _PROTOTYPE( void rs_putc_raw, (int c)					);
 /* sbc3kbd.c */
 _PROTOTYPE( void kbd_layout_init, (void)				);

@@ -583,3 +583,164 @@ cc -v -o hello hello.c
 - A file with `#line` directives (yacc's output, such as `bc.c`) makes
   vbcc look for `"..."` headers beside the file named by `#line`, not
   beside the file itself: `-I` the directory.
+
+## Stage 10: networking, over PPP
+
+The CF root has Minix's TCP/IP server, `inet`, with one interface, `psip0`
+(a "pseudo-IP" interface: a program carries its packets). `ppp` carries
+them over a serial line to a PPP server: the WT32-ETH01 router
+(`src/wt32-ppp-router` in the monitor's repository), which gives us an
+address, a DNS server, and the way out through its Ethernet port.
+
+### Connecting
+
+The router goes on SER1, which is `/dev/tty00` when the keyboard and
+screen are the console (the ACRTC MODE jumper open). SER1 runs at the
+speed the monitor left it, 230400 with the doubled clock (`stty` or
+`ppp -b` can change it, within the console's ACR table), so set the
+router's `PPP_BAUD` to the same. Then:
+
+1. Take the login prompt off tty00: put a `#` in front of its line in
+   `/etc/ttytab`, and reboot (or `kill -1 1`).
+2. `ppp -v /dev/tty00`, or `ppp -p /dev/tty00 &` to keep it up (it starts
+   again after the router resets). To start it at boot, put that line in
+   `/etc/rc.net`, which `/etc/rc` runs once inet is up.
+3. `ping router`, `host www.example.com`, `telnet`, `ftp`, `urlget
+   http://...`.
+
+```
+# ppp -v /dev/tty00
+ppp: connecting on /dev/tty00
+ppp: LCP up (ACCM 00000000, MRU 1500)
+ppp: rejecting protocol 0x8057
+ppp: IPCP up
+ppp: connected: we're 10.42.0.2, the server 10.42.0.1, DNS 192.168.1.1
+ppp: ifconfig -I /dev/ip0 -h 10.42.0.2 -n 255.255.255.252
+ppp: add_route -I /dev/ip0 -g 10.42.0.1
+```
+
+(0x8057 is IPv6's control protocol: the router offers it, and there's no
+IPv6 here.) `/etc/hosts` names the router `router` and us `sbc3`.
+
+### Flow control: SER1's RTS to the router
+
+At 230400 baud (the console's speed, with the DUART's doubled clock) a
+byte arrives every 43 µs, and the 68681 holds three. TTY is a process: it
+can't promise to be there in time, and a lost byte loses the whole frame
+it was in. So receiving on the serial line is done by the kernel, as the
+monitor does it at its interrupt level (`kernel/sbc3rx.c`):
+
+- The DUART's interrupt takes each byte straight into a 4 KB buffer in
+  the kernel, even while TTY has the interrupt masked; TTY collects from
+  it a block at a time (`sys_serial`, a new kernel call), not a kernel
+  call or two per byte.
+- RTS is driven by software, as in the monitor: dropped when the buffer is
+  3/4 full, raised again when TTY has taken it down to 1/4. The DUART's
+  own RTS control (MR1's RxRTS) is off: it would drop RTS only with the
+  FIFO already full, too late for a sender that sends a burst at a time.
+- If the buffer does fill, the rest waits in the DUART, its receive
+  interrupt off, until TTY makes room.
+
+For that the router has to obey CTS: wire SER1's RTS (the 68681's OP0) to
+the WT32-ETH01's IO15, **at 3.3V** (OP0 is a 5V output: a divider or a
+level shifter), and set `PPP_FLOW` to `PPP_FLOW_CTS` in its `main.c`
+(`wt32-ppp-router-cts.patch` adds that setting: CTS only, as SER1 has no
+CTS input for the router's RTS). Without it, nothing stops the router, but
+with the kernel taking each byte at interrupt time, bytes are only lost if
+the 4 KB buffer overflows: if TTY and ppp fall behind for longer than that
+holds (about 180 ms at 230400).
+
+### What's new
+
+- **inet** (`servers/inet`), in `/usr/sbin`, started by `/etc/rc` with
+  `service up` (the reincarnation server: `service` is in `/bin`). It makes
+  its own `/dev/ip`, `/dev/tcp`, `/dev/udp` and `/dev/psip0` from
+  `/etc/inet.conf` (`psip0 { default; };`). Changes for the 68030:
+  - `sha2.c`, which makes TCP's initial sequence numbers, was little-endian
+    only: the byte order is the chip's now, and the bit count is stored
+    the right way round for a big-endian `u64_t` (tested against SHA-256's
+    test vectors).
+  - `stacktrace()` (for panics) walks Intel stack frames: here it says
+    there's no trace.
+  - Everything else was already careful about byte order.
+- **The network library** (`lib/ip`) is in libc: sockets, `gethostbyname()`,
+  the resolver (`/etc/resolv.conf`, which `ppp` writes), `/etc/hosts`,
+  `/etc/services`, `/etc/protocols`.
+- **Commands**, in `/usr/bin`: `ifconfig`, `add_route`, `pr_routes`,
+  `ping`, `host`, `hostaddr`, `nonamed`, `finger`, `rdate`, `rget`, `rsh`,
+  `rcp`, `rlogin`, `telnet`, `ftp`, `urlget` (and `httpget`, `ftpget`), and
+  `tcpd` with the servers it runs: `in.telnetd`, `in.ftpd`, `in.rlogind`,
+  `in.rshd`, `in.fingerd`.
+- **ppp** (`commands/sbc3/ppp.c`, new): see below.
+- **The serial line** (`drivers/tty/sbc3ser.c`): it drives channel A as
+  tty00 too (when the keyboard and screen are the console; before, SER1
+  was written a byte at a time, synchronously, as the console is), with
+  1 KB buffers each way. `sbc3cons.c` leaves channel A to it then.
+  Receiving, on channel A or B, is the kernel's (above):
+  - `kernel/sbc3rx.c` (new): the buffer, the interrupt's receiving, RTS,
+    and `SYS_SERIAL` (`SER_START`, `SER_READ`, `SER_FLUSH`, `SER_STOP`,
+    `SER_ERRORS`), for TTY only (drivers' calls);
+  - `kernel/intr68030.c`: the DUART's interrupt runs it first, keeps its
+    receive interrupt on while the IRQ is masked for TTY, and only wakes
+    TTY for it when TTY isn't busy (TTY collects again after enabling it);
+  - `lib/syslib/sys_serial.c` (new), and the call in `<minix/com.h>`.
+
+### ppp
+
+```
+ppp [-v] [-n] [-p] [-D] [-b baud] [-e secs] [-i psip-device] tty
+```
+
+| | |
+|---|---|
+| `-v` | say what's negotiated; `-vv` every control packet too |
+| `-n` | don't set the interface, route or `/etc/resolv.conf` up |
+| `-p` | persist: connect again 5 seconds after the link goes down |
+| `-D` | don't ask for DNS servers |
+| `-b baud` | set the line's speed (otherwise as it is) |
+| `-e secs` | an LCP echo request after `secs` of silence (default 10, 0 for none); 3 unanswered end the link |
+| `-i dev` | the pseudo-IP device (default `/dev/psip0`; `/dev/psipN`'s IP device is `/dev/ipN`) |
+
+PPP as RFC 1661 and 1662 (framing), with IPCP (RFC 1332) and its DNS
+options (RFC 1877). It asks the server for our address and DNS servers, and
+takes its address; it can receive compressed headers but doesn't send
+them; it rejects authentication (the router asks none), VJ compression,
+and other protocols (IPv6). When the link is up it sets the interface up
+with the smallest subnet holding both addresses (`ifconfig`), the server as
+the default route (`add_route`), and `/etc/resolv.conf`.
+
+The link goes down when the server ends it, restarts (it sends a new
+configure request, or answers an echo request with a terminate-ack, as the
+router does after a reset), or stops answering echo requests. With `-p`,
+`ppp` starts again; otherwise it ends.
+
+Minix can't wait on the serial line and psip together (inet has no
+`select` for psip), so `ppp` forks, as `slip` does: the parent reads the
+line, the child reads psip. Both write to the line, a frame at a time; TTY
+turns a second writer away with `EIO` while the first is busy, so each
+waits and tries again.
+
+### Tested
+
+Not on the board yet. On the build host, `ppp`, built for Linux and for
+m68k Linux (big-endian, under qemu), against lwIP 2.2's PPP server,
+configured as the router is (ESP-IDF's defaults: IPv6 and VJ compression
+on, no authentication), over a pseudo-terminal, with a socket pair in
+place of psip:
+- LCP and IPCP come up; IPv6's control protocol and VJ compression are
+  rejected; the address 10.42.0.2 and the DNS server come from the server;
+- 48 pings and UDP echoes to the server, 0 to 1472 bytes, including
+  payloads of nothing but the bytes PPP escapes, all come back intact;
+- idle, the echo requests are answered; when the server ends the link,
+  `ppp` says so and stops;
+- junk on the line and a frame with a bad FCS are skipped; with `-p`,
+  after the server restarts, `ppp` connects again and packets go.
+
+inet, the kernel's receiving, the TTY changes and `service` are built but
+untested: they run only on the board.
+
+### Not done
+
+- `psip_select()` in inet (so `ppp` could be one process).
+- PAP and CHAP: the router doesn't ask, and nothing else does yet.
+- Ethernet: when there's an adapter, inet's `eth` side and a driver.

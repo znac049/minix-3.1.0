@@ -17,9 +17,10 @@ ASFLAGS	= -m68030 -D__ASSEMBLER__ $(DEFS) $(INCS)
 O	= obj68030
 
 # libc: the same directories as the PC's, less the ACK-only ones (rts, the
-# i386 assembler), plus lib/m68k for the machine-dependent parts. Not
+# i386 assembler), plus lib/m68k for the machine-dependent parts. ip is the
+# network library (sockets, the resolver, gethostbyname() ...). Not
 # posix/_sigsetjmp.c: for gcc, <setjmp.h> makes siglongjmp longjmp itself.
-LIBC_DIRS = ansi posix other stdio math regex
+LIBC_DIRS = ansi posix other stdio math regex ip
 LIBC_SRCS = $(foreach d,$(LIBC_DIRS),$(wildcard $(d)/*.c))
 LIBC_SRCS := $(filter-out regex/engine.c other/v8regerror.c posix/_sigsetjmp.c,$(LIBC_SRCS)) \
 	     fphook/fphook.c

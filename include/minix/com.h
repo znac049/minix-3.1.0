@@ -216,8 +216,23 @@
 #  define SYS_TIMES	 (KERNEL_CALL + 25)	/* sys_times() */
 #  define SYS_GETINFO    (KERNEL_CALL + 26) 	/* sys_getinfo() */
 #  define SYS_ABORT      (KERNEL_CALL + 27)	/* sys_abort() */
+#  define SYS_SERIAL     (KERNEL_CALL + 28)	/* sys_serial() (SBC3) */
 
-#define NR_SYS_CALLS	28	/* number of system calls */ 
+#define NR_SYS_CALLS	29	/* number of system calls */ 
+
+/* Field names for SYS_SERIAL: the SBC3's kernel receive buffer for the
+ * serial line (DUART channel A or B), for TTY.
+ */
+#define SER_OP		m2_i1	/* what to do: SER_START ... */
+#define SER_CHANNEL	m2_i2	/* SER_START: 0 for A, 1 for B */
+#define SER_ADDR	m2_p1	/* SER_READ: where to put the bytes */
+#define SER_COUNT	m2_l1	/* SER_READ: how many at most; reply: how
+				 * many; SER_ERRORS reply: overruns */
+#  define SER_START	1	/* take the channel's receiving over */
+#  define SER_STOP	2	/* give it back */
+#  define SER_READ	3	/* take what's been received */
+#  define SER_FLUSH	4	/* throw it away */
+#  define SER_ERRORS	5	/* overruns, and bytes lost to a full buffer */
 
 /* Field names for SYS_MEMSET, SYS_SEGCTL. */
 #define MEM_PTR		m2_p1	/* base */

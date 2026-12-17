@@ -57,6 +57,7 @@ _PROTOTYPE(int sys_setalarm, (clock_t exp_time, int abs_time));
 /* Shorthands for sys_irqctl() system call. */
 #define sys_irqdisable(hook_id) \
     sys_irqctl(IRQ_DISABLE, 0, 0, hook_id) 
+_PROTOTYPE(int sys_serial, (int op, int channel, void *buf, long count));
 #define sys_irqenable(hook_id) \
     sys_irqctl(IRQ_ENABLE, 0, 0, hook_id) 
 #define sys_irqsetpolicy(irq_vec, policy, hook_id) \

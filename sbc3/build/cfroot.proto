@@ -9,3 +9,11 @@ d /usr/preserve 755
 d /usr/spool 755
 d /usr/spool/crontabs 755
 f /usr/lib/libmath.b 644 ../../commands/bc/libmath.b
+
+# The network: inet's configuration (one pseudo-IP interface, psip0, for
+# PPP), names, and the services and protocols the library knows
+d /usr/sbin 755
+f /etc/inet.conf 644 root/inet.conf
+f /etc/hosts 644 root/hosts
+f /etc/services 644 ../../etc/services
+f /etc/protocols 644 ../../etc/protocols

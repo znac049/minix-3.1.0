@@ -158,6 +158,12 @@ _PROTOTYPE( void enable_irq, (irq_hook_t *hook)				);
 _PROTOTYPE( int disable_irq, (irq_hook_t *hook)				);
 _PROTOTYPE( void irq_dispatch, (unsigned vec_nr)			);
 _PROTOTYPE( void duart_set_imr, (unsigned value)			);
+_PROTOTYPE( void duart_update_imr, (void)				);
+
+/* sbc3rx.c */
+_PROTOTYPE( int sbc3rx_service, (void)					);
+_PROTOTYPE( unsigned sbc3rx_imr, (void)					);
+_PROTOTYPE( unsigned sbc3rx_owned, (void)				);
 
 /* klib68030.S */
 _PROTOTYPE( void intr_disable, (void)					);
