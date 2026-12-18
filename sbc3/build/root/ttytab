@@ -6,3 +6,8 @@
 # prompt would mean nothing to them, and getty would compete for the line.
 console		vt100		getty
 tty00		vt100		getty
+# Pseudo terminals, for network logins (telnetd starts their getty)
+ttyp0		network
+ttyp1		network
+ttyp2		network
+ttyp3		network

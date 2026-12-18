@@ -18,6 +18,16 @@ f /etc/inet.conf 644 root/inet.conf
 # (MAKEDEV's /dev/ip: the default network's IP device)
 c /dev/ip 600 7 1
 f /etc/hosts 644 root/hosts
+# Pseudo terminals for telnetd and rlogind: ttypN is the terminal end,
+# ptypN the controlling end (the kernel's NR_PTYS is 4)
+c /dev/ttyp0 666 4 128
+c /dev/ptyp0 666 4 192
+c /dev/ttyp1 666 4 129
+c /dev/ptyp1 666 4 193
+c /dev/ttyp2 666 4 130
+c /dev/ptyp2 666 4 194
+c /dev/ttyp3 666 4 131
+c /dev/ptyp3 666 4 195
 f /etc/services 644 ../../etc/services
 f /etc/protocols 644 ../../etc/protocols
 

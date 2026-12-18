@@ -106,8 +106,10 @@ char *hostname;
    lineno = 0;
    for (;;) {
 	if ((ttyp = getttyent()) == NULL) {
-		sprintf(buff, "Can't find %s in the tty table\r\n");
+		sprintf(buff, "Can't find %s in the tty table\r\n",
+							tty_name+5);
 		(void) write(1, buff, strlen(buff));
+		return(-1);
 	}
 	if (strcmp(ttyp->ty_name, tty_name+5) == 0) break;
 	lineno++;
