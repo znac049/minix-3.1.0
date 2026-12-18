@@ -62,8 +62,8 @@ typedef int bool_t;
 #define SCREEN_WORDS	(ROW_WORDS * SCR_ROWS)
 #define VRAM_WORDS	0x40000UL		/* 512KB */
 
-#define DEFAULT_FG	7	/* light grey on black */
-#define DEFAULT_BG	0
+#define DEFAULT_FG	7	/* light grey on blue */
+#define DEFAULT_BG	1
 
 /* The ACRTC's direct registers, commands and drawing parameter registers */
 #define AR_FIFO		0x00
