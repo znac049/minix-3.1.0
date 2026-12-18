@@ -44,7 +44,7 @@ static int ifdefault= -1;		/* Default network interface. */
 
 static void fatal(char *label)
 {
-	printf("init: %s: %s\n", label, strerror(errno));
+	printf("inet: %s: %s\n", label, strerror(errno));
 	exit(1);
 }
 
