@@ -665,7 +665,7 @@ holds (about 180 ms at 230400).
     there's no trace.
   - Everything else was already careful about byte order.
 - **The network library** (`lib/ip`) is in libc: sockets, `gethostbyname()`,
-  the resolver (`/etc/resolv.conf`, which `ppp` writes), `/etc/hosts`,
+  the resolver, `/etc/hosts`,
   `/etc/services`, `/etc/protocols`.
 - **Commands**, in `/usr/bin`: `ifconfig`, `add_route`, `pr_routes`,
   `ping`, `host`, `hostaddr`, `nonamed`, `finger`, `rdate`, `rget`, `rsh`,
@@ -695,7 +695,7 @@ ppp [-v] [-n] [-p] [-D] [-b baud] [-e secs] [-i psip-device] tty
 | | |
 |---|---|
 | `-v` | say what's negotiated; `-vv` every control packet too |
-| `-n` | don't set the interface, route or `/etc/resolv.conf` up |
+| `-n` | don't set the interface, route or DNS servers up |
 | `-p` | persist: connect again 5 seconds after the link goes down |
 | `-D` | don't ask for DNS servers |
 | `-b baud` | set the line's speed (otherwise as it is) |
@@ -708,7 +708,14 @@ takes its address; it can receive compressed headers but doesn't send
 them; it rejects authentication (the router asks none), VJ compression,
 and other protocols (IPv6). When the link is up it sets the interface up
 with the smallest subnet holding both addresses (`ifconfig`), the server as
-the default route (`add_route`), and `/etc/resolv.conf`.
+the default route (`add_route`), and gives the DNS servers to `nonamed`.
+
+Names: as on Minix generally, programs ask `nonamed`, the local name
+server, which `/etc/rc` starts with inet (there's no `/etc/resolv.conf`:
+the resolver's default is this machine). It answers from `/etc/hosts`
+(`localhost`, `router`, `sbc3`), and asks the DNS servers for the rest:
+`ppp` puts those where Minix's DHCP client would, in
+`/usr/adm/dhcp.cache`, which `nonamed` rereads when it changes.
 
 The link goes down when the server ends it, restarts (it sends a new
 configure request, or answers an echo request with a terminate-ack, as the

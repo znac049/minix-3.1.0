@@ -13,15 +13,17 @@
  *      1332, 1877), and learns its address.
  *   3. Sets the interface up: "ifconfig -h <ours> -n <netmask>" for the
  *      smallest subnet holding both addresses, "add_route -g <server>" as
- *      the default route, and /etc/resolv.conf for the DNS server.
+ *      the default route, and tells nonamed (Minix's local name server,
+ *      which answers from /etc/hosts first) the DNS servers, as Minix's
+ *      dhcpd does: in /usr/adm/dhcp.cache. (Elsewhere: /etc/resolv.conf.)
  *   4. Carries IP packets until the link goes down: the server ends it,
  *      starts again, or stops answering LCP echo requests.
  *
  * Options:
  *   -v        say what is negotiated (-vv: every control packet too)
- *   -n        don't configure the interface, route or resolv.conf
+ *   -n        don't configure the interface, route or DNS servers
  *   -p        persist: start again 5 seconds after the link goes down
- *   -D        don't ask for DNS servers, or write /etc/resolv.conf
+ *   -D        don't ask for DNS servers
  *   -b baud   set the line's speed (otherwise as it is: stty can set it)
  *   -e secs   send an LCP echo request after secs of silence (default
  *             10; 0 for none), and end the link after 3 go unanswered
@@ -52,6 +54,12 @@
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef __minix
+#include <net/hton.h>
+#include <net/gen/in.h>
+#include <net/gen/dhcp.h>
+#include <minix/paths.h>
+#endif
 
 #define MRU		1500		/* the biggest IP packet either way */
 #define FRAME_MAX	(4 + MRU + 2)	/* address, control, protocol, FCS */
@@ -803,6 +811,29 @@ static void configure(void)
   run(cmd);
 
   if (want_dns && (dns[0] != 0 || dns[1] != 0)) {
+#ifdef __minix
+	/* For nonamed: a DHCP cache entry for our address, with the DNS
+	 * servers, as dhcpd would leave. nonamed rereads it when it changes.
+	 */
+	dhcp_t d;
+	u8_t servers[8];
+	int n = 0, fd;
+
+	dhcp_init(&d);
+	d.yiaddr = htonl(our_addr);
+	if (dns[0] != 0) put32(servers + 4 * n++, dns[0]);
+	if (dns[1] != 0 && dns[1] != dns[0]) put32(servers + 4 * n++, dns[1]);
+	dhcp_settag(&d, DHCP_TAG_DNS, servers, 4 * n);
+	if ((fd = open(_PATH_DHCPCACHE, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0
+		|| write(fd, &d, sizeof(d)) != sizeof(d)) {
+		fprintf(stderr, "%s: %s: %s\n", prog, _PATH_DHCPCACHE,
+							strerror(errno));
+	}
+	if (fd >= 0) close(fd);
+	if (verbose) fprintf(stderr, "%s: DNS servers for nonamed in %s\n",
+						prog, _PATH_DHCPCACHE);
+	return;
+#endif
 	if ((f = fopen("/etc/resolv.conf", "w")) == NULL) {
 		fprintf(stderr, "%s: /etc/resolv.conf: %s\n", prog,
 							strerror(errno));

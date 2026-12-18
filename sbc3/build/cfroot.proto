@@ -14,6 +14,9 @@ f /usr/lib/libmath.b 644 ../../commands/bc/libmath.b
 # PPP), names, and the services and protocols the library knows
 d /usr/sbin 755
 f /etc/inet.conf 644 root/inet.conf
+# inet makes /dev/ip0, /dev/tcp0 ... itself, with /dev/ip's major number
+# (MAKEDEV's /dev/ip: the default network's IP device)
+c /dev/ip 600 7 1
 f /etc/hosts 644 root/hosts
 f /etc/services 644 ../../etc/services
 f /etc/protocols 644 ../../etc/protocols

@@ -36,6 +36,10 @@ down)
 		echo "Starting the network server (inet)."
 		service up /usr/sbin/inet
 
+		# The local name server: names from /etc/hosts, the rest from
+		# the DNS servers ppp is given (/usr/adm/dhcp.cache)
+		nonamed &
+
 		# Local network setup, such as "ppp -p /dev/tty00 &"
 		test -f /etc/rc.net && . /etc/rc.net
 	fi
