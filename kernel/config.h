@@ -106,6 +106,13 @@
 /* SBC3: if no process has written to a device for 5 seconds, print the
  * process table and the console DUART's status once. For debugging.
  */
+/* SBC3: time each stretch the kernel runs with interrupts off, and report
+ * each new longest over 100 us (sbc3lat.c). For finding lost serial input.
+ */
+#ifndef SBC3_LATENCY
+#define SBC3_LATENCY       1
+#endif
+
 #ifndef SBC3_WATCHDOG
 #define SBC3_WATCHDOG      0
 #endif

@@ -297,8 +297,23 @@ static int rlen;
 static int rescape;
 static int rbad;			/* overlong: drop it at the next flag */
 static long bad_frames;
+static u8 rraw[64];			/* the start of the frame as it came */
+static int rrawlen;
 
 static void handle_frame(u8 *p, int len);
+
+/* -vvv: a bad frame's bytes, as they came off the line (flags not shown) */
+static void dump_raw(void)
+{
+  int i;
+
+  fprintf(stderr, "%s:  line:", prog);
+  for (i = 0; i < rrawlen; i++) {
+	if (i > 0 && i % 16 == 0) fprintf(stderr, "\n%s:       ", prog);
+	fprintf(stderr, " %02x", rraw[i]);
+  }
+  fprintf(stderr, "%s\n", rrawlen == (int) sizeof(rraw) ? " ..." : "");
+}
 
 static void receive_bytes(const u8 *p, int n)
 {
@@ -314,6 +329,7 @@ static void receive_bytes(const u8 *p, int n)
 				bad_frames++;
 				if (verbose >= 2) fprintf(stderr,
 					"%s: bad FCS, %d bytes\n", prog, rlen);
+				if (verbose >= 3) dump_raw();
 			}
 		} else if (rlen > 0) {
 			bad_frames++;
@@ -321,8 +337,10 @@ static void receive_bytes(const u8 *p, int n)
 		rlen = 0;
 		rescape = 0;
 		rbad = 0;
+		rrawlen = 0;
 		continue;
 	}
+	if (rrawlen < (int) sizeof(rraw)) rraw[rrawlen++] = c;
 	if (c < 0x20 && (recv_accm & (1UL << c))) continue;	/* noise */
 	if (c == 0x7D) {
 		rescape = 1;

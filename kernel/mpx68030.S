@@ -111,6 +111,9 @@ exc_entry:
 	addq.b	#1,k_reenter
 	bne	in_kernel
 	SAVE
+#if SBC3_LATENCY
+	jsr	km_enter
+#endif
 	move.w	ex_fmtvec,%d0
 	andi.l	#0x0FFF,%d0
 	lsr.l	#2,%d0
@@ -157,6 +160,9 @@ irq_masked:
 	addq.b	#1,k_reenter
 	bne.s	irq_nested
 	SAVE
+#if SBC3_LATENCY
+	jsr	km_enter
+#endif
 	move.w	ex_fmtvec,%d0
 	andi.l	#0x0FFF,%d0
 	lsr.l	#2,%d0
@@ -200,6 +206,9 @@ ipc_entry:
 	addq.b	#1,k_reenter
 	bne	in_kernel
 	SAVE
+#if SBC3_LATENCY
+	jsr	km_enter
+#endif
 	move.l	proc_ptr,%a2		/* the caller (a2 survives the call) */
 	move.l	P_A0(%a2),-(%sp)	/* message pointer */
 	move.l	P_D1(%a2),-(%sp)	/* source/destination */
@@ -214,6 +223,9 @@ ipc_entry:
  *===========================================================================*/
 	.globl	restart
 restart:
+#if SBC3_LATENCY
+	jsr	km_leave
+#endif
 	tst.l	next_ptr		/* is another process scheduled? */
 	beq.s	1f
 	move.l	next_ptr,proc_ptr

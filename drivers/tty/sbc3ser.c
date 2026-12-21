@@ -105,6 +105,7 @@ PRIVATE struct {
   speed_t speed;		/* speed the line is set to */
   int drain;			/* reconfigure when the output has drained */
 
+  long overruns;		/* the kernel's count, last reported */
   char ibuf[RS_IBUFSIZE];	/* input, from the interrupt handler */
   int ihead, itail, icount;
 
@@ -273,6 +274,7 @@ tty_t *tp;
   while (inb(rs.sr) & DUART_SR_RXRDY) sys_inb(rs.rb, &ch);
   sys_outb(rs.cr, CR_RESET_ERROR);
   rs_config(tp);
+  rs.overruns = 0;
   if ((i = sys_serial(SER_START, rs.op_rts == OP_RTSA ? 0 : 1, NULL, 0)) < 0)
 	panic("TTY", "the kernel won't receive for tty00", i);
 
@@ -346,7 +348,8 @@ PRIVATE void rs_rx()
  * there isn't, it waits in the kernel, whose RTS stops the sender.)
  */
   tty_t *tp = rs.tty;
-  int n, room;
+  int n, room, got = 0;
+  long overruns;
 
   while ((room = RS_IBUFSIZE - rs.icount) > 0) {
 	n = RS_IBUFSIZE - rs.ihead;		/* without wrapping */
@@ -356,8 +359,18 @@ PRIVATE void rs_rx()
 	rs.ihead = (rs.ihead + n) % RS_IBUFSIZE;
 	rs.icount += n;
 	tp->tty_events = 1;
+	got = 1;
   }
   if (rs.icount > 0 && (tp->tty_select_ops & SEL_RD)) select_retry(tp);
+
+  /* Say when the DUART has lost bytes (the kernel didn't empty its FIFO
+   * in time): for finding out why a link loses them.
+   */
+  if (got && (overruns = sys_serial(SER_ERRORS, 0, NULL, 0)) > rs.overruns) {
+	printf("tty00: %ld receive overrun%s so far\n", overruns,
+						overruns == 1 ? "" : "s");
+	rs.overruns = overruns;
+  }
 }
 
 /*===========================================================================*
