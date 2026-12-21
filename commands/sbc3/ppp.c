@@ -675,6 +675,28 @@ static void handle_cp(int proto, u8 *p, int len)
   }
 }
 
+/* -vvv: an IP packet, one line: which way, addresses, protocol, length,
+ * TTL, an ICMP packet's type, and whether the header checksum is right.
+ */
+static void log_ip(const char *dir, const u8 *p, int len)
+{
+  unsigned sum = 0;
+  int i, hl;
+
+  if (len < 20 || (p[0] >> 4) != 4) {
+	fprintf(stderr, "%s: %s: not IPv4, %d bytes\n", prog, dir, len);
+	return;
+  }
+  hl = (p[0] & 0x0F) * 4;
+  for (i = 0; i + 1 < hl && i + 1 < len; i += 2) sum += (p[i] << 8) | p[i + 1];
+  while (sum >> 16) sum = (sum & 0xFFFF) + (sum >> 16);
+  fprintf(stderr, "%s: %s %d.%d.%d.%d > %d.%d.%d.%d proto %d len %d ttl %d",
+	prog, dir, p[12], p[13], p[14], p[15], p[16], p[17], p[18], p[19],
+	p[9], (p[2] << 8) | p[3], p[8]);
+  if (p[9] == 1 && len > hl) fprintf(stderr, " icmp %d", p[hl]);
+  fprintf(stderr, "%s\n", sum == 0xFFFF ? "" : " BAD HEADER CHECKSUM");
+}
+
 static void handle_frame(u8 *p, int len)
 {
   /* A good frame: address and control (unless compressed), protocol
@@ -702,6 +724,7 @@ static void handle_frame(u8 *p, int len)
 
   switch (proto) {
   case PPP_IP:
+	if (verbose >= 3) log_ip("in ", p, len);
 	if (link_up && len > 0) {
 		if (write(psip_fd, p, len) < 0 && verbose)
 			fprintf(stderr, "%s: %s: %s\n", prog, psip_name,
@@ -879,7 +902,9 @@ static void psip_to_line(void)
   static u8 buf[MRU + 16];
   int n;
 
-  signal(SIGINT, SIG_DFL);
+  /* The parent stops us (SIGTERM) when it goes, however it goes. */
+  signal(SIGINT, SIG_IGN);
+  signal(SIGHUP, SIG_IGN);
   signal(SIGTERM, SIG_DFL);
   for (;;) {
 	n = read(psip_fd, buf, sizeof(buf));
@@ -890,6 +915,7 @@ static void psip_to_line(void)
 	}
 	if (n == 0) _exit(0);
 	if (n > MRU) continue;			/* can't send it */
+	if (verbose >= 3) log_ip("out", buf, n);
 	if (send_frame(PPP_IP, buf, n) < 0) {
 		fprintf(stderr, "%s: %s: %s\n", prog, tty_name, strerror(errno));
 		_exit(1);
@@ -1014,9 +1040,14 @@ int main(int argc, char **argv)
   }
   open_tty();
 
-  signal(SIGINT, on_signal);
+  /* Catch ^C and hangups only if they aren't being ignored: a shell
+   * without job control starts a background job (ppp ... &) with them
+   * ignored, as a ^C typed for another command reaches the whole process
+   * group, ppp too.
+   */
+  if (signal(SIGINT, SIG_IGN) != SIG_IGN) signal(SIGINT, on_signal);
+  if (signal(SIGHUP, SIG_IGN) != SIG_IGN) signal(SIGHUP, on_signal);
   signal(SIGTERM, on_signal);
-  signal(SIGHUP, on_signal);
 
   for (;;) {
 	if (negotiate()) {
