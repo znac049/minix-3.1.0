@@ -751,7 +751,13 @@ static void open_tty(void)
   struct termios t;
   int i;
 
-  if ((tty_fd = open(tty_name, O_RDWR)) < 0) fatal(tty_name, strerror(errno));
+  /* Not as a controlling terminal: then the line has no process group for
+   * TTY to signal. (Until it's raw, a ^C or ^\ from the server would
+   * otherwise interrupt our process group, which without job control is
+   * the shell's too.)
+   */
+  if ((tty_fd = open(tty_name, O_RDWR | O_NOCTTY)) < 0)
+	fatal(tty_name, strerror(errno));
   if (tcgetattr(tty_fd, &tty_saved) < 0) fatal(tty_name, strerror(errno));
   t = tty_saved;
   t.c_iflag = 0;

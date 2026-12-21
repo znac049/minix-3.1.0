@@ -595,14 +595,16 @@ address, a DNS server, and the way out through its Ethernet port.
 
 ### Connecting
 
-The router goes on SER1, which is `/dev/tty00` when the keyboard and
-screen are the console (the ACRTC MODE jumper open). SER1 runs at the
-speed the monitor left it, 230400 with the doubled clock (`stty` or
-`ppp -b` can change it, within the console's ACR table), so set the
-router's `PPP_BAUD` to the same. Then:
+The router goes on `/dev/tty00`: SER1 when the keyboard and screen are
+the console (the ACRTC MODE jumper open), or SER2 with a serial console on
+SER1. Either way it runs at the console's speed, 230400 with the doubled
+clock (`stty` or `ppp -b` can change it, within the console's ACR table),
+so set the router's `PPP_BAUD` to the same. Then:
 
-1. Take the login prompt off tty00: put a `#` in front of its line in
-   `/etc/ttytab`, and reboot (or `kill -1 1`).
+1. tty00 has no login prompt (`/etc/ttytab` has `#tty00`): getty on the
+   line would echo everything back to the router and reset the line to
+   9600 baud under `ppp`. If you've given it one, put the `#` back and
+   run `kill -1 1`.
 2. `ppp -v /dev/tty00`, or `ppp -p /dev/tty00 &` to keep it up (it starts
    again after the router resets). To start it at boot, put that line in
    `/etc/rc.net`, which `/etc/rc` runs once inet is up.
@@ -641,6 +643,13 @@ monitor does it at its interrupt level (`kernel/sbc3rx.c`):
   FIFO already full, too late for a sender that sends a burst at a time.
 - If the buffer does fill, the rest waits in the DUART, its receive
   interrupt off, until TTY makes room.
+- The kernel runs with interrupts off, and the 68681's FIFO lasts only
+  about 170 us at 230400 (three bytes, and one arriving). Waking TTY for
+  a burst's first byte takes about that long on its own, which cost one
+  byte a burst, so the kernel empties the FIFO again after waking it, and
+  on every return to a process (`duart_poll()` in `kernel/intr68030.c`).
+- If the DUART does lose bytes, TTY says so on the console:
+  `tty00: 3 receive overruns so far`.
 
 For that the router has to obey CTS: wire SER1's RTS (the 68681's OP0) to
 the WT32-ETH01's IO15, **at 3.3V** (OP0 is a 5V output: a divider or a
@@ -730,7 +739,10 @@ waits and tries again.
 
 ### Tested
 
-Not on the board yet. On the build host, `ppp`, built for Linux and for
+On the board, with the router on SER1 at 230400: LCP and IPCP come up, and
+`ppp` sets the interface, route and DNS server up.
+
+On the build host, `ppp`, built for Linux and for
 m68k Linux (big-endian, under qemu), against lwIP 2.2's PPP server,
 configured as the router is (ESP-IDF's defaults: IPv6 and VJ compression
 on, no authentication), over a pseudo-terminal, with a socket pair in
