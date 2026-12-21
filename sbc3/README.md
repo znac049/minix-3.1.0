@@ -650,6 +650,12 @@ monitor does it at its interrupt level (`kernel/sbc3rx.c`):
   on every return to a process (`duart_poll()` in `kernel/intr68030.c`).
 - If the DUART does lose bytes, TTY says so on the console:
   `tty00: 3 receive overruns so far`.
+- A Minix 3.1.0 bug in TTY: a line's read timeout (VTIME, which `ppp`
+  uses) always ended the console's read instead, as each line's timer
+  never said which line it was for. With `ppp` in the background, the
+  shell's read of the console returned nothing every second or so, and
+  the shell took that as end-of-file and logged out. (`tty_init()` now
+  sets the timer's line.)
 
 For that the router has to obey CTS: wire SER1's RTS (the 68681's OP0) to
 the WT32-ETH01's IO15, **at 3.3V** (OP0 is a 5V output: a divider or a

@@ -1501,6 +1501,11 @@ PRIVATE void tty_init()
   	tp->tty_index = s;
 
   	tmr_inittimer(&tp->tty_tmr);
+	/* The line tty_timed_out() wakes: without this, every line's VTIME
+	 * timeout lands on tty_table[0], the console, whose pending read
+	 * then returns 0 bytes (the shell takes that as end-of-file).
+	 */
+	tmr_arg(&tp->tty_tmr)->ta_int = s;
 
   	tp->tty_intail = tp->tty_inhead = tp->tty_inbuf;
   	tp->tty_min = 1;
