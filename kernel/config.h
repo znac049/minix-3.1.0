@@ -110,7 +110,7 @@
  * each new longest over 100 us (sbc3lat.c). For finding lost serial input.
  */
 #ifndef SBC3_LATENCY
-#define SBC3_LATENCY       1
+#define SBC3_LATENCY       0
 #endif
 
 #ifndef SBC3_WATCHDOG

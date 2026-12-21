@@ -223,6 +223,7 @@ ipc_entry:
  *===========================================================================*/
 	.globl	restart
 restart:
+	jsr	duart_poll		/* what the serial line got meanwhile */
 #if SBC3_LATENCY
 	jsr	km_leave
 #endif

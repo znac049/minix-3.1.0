@@ -12,6 +12,7 @@
  * The entry points are:
  *   intr_init:		initialize the interrupt lines
  *   irq_dispatch:	called from mpx68030.S for each interrupt
+ *   duart_poll:	called from mpx68030.S on each return to a process
  *   put_irq_handler:	register an interrupt handler
  *   rm_irq_handler:	deregister an interrupt handler
  *   intr_handle:	handle a hardware interrupt
@@ -102,6 +103,30 @@ unsigned vec_nr;
 
   intr_handle(irq_handlers[irq]);
   if (irq_actids[irq] != 0) mask_irq(irq, TRUE);
+
+  /* Waking a driver is the long part (the notification, scheduling): on
+   * the serial line's first byte, about as long as the DUART's FIFO lasts
+   * at 230400. Empty it again now, before restart does once more.
+   */
+  if (irq == DUART_IRQ) (void) sbc3rx_service();
+}
+
+/*===========================================================================*
+ *				duart_poll				     *
+ *===========================================================================*/
+PUBLIC void duart_poll()
+{
+/* The kernel is about to return to a process: take what the serial line
+ * has received since the kernel was entered, as its interrupt couldn't be
+ * taken meanwhile. If that was something, and TTY is waiting for the DUART
+ * (the IRQ isn't masked), wake it as the interrupt would have; otherwise
+ * TTY collects it when it enables the IRQ again.
+ */
+  if (!sbc3rx_owned() || !sbc3rx_service()) return;
+  if ((irq_masked & (1 << DUART_IRQ)) || irq_handlers[DUART_IRQ] == NULL)
+	return;
+  intr_handle(irq_handlers[DUART_IRQ]);
+  if (irq_actids[DUART_IRQ] != 0) mask_irq(DUART_IRQ, TRUE);
 }
 
 /*===========================================================================*
