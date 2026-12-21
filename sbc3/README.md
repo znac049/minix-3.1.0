@@ -597,30 +597,39 @@ address, a DNS server, and the way out through its Ethernet port.
 
 The router goes on `/dev/tty00`: SER1 when the keyboard and screen are
 the console (the ACRTC MODE jumper open), or SER2 with a serial console on
-SER1. Either way it runs at the console's speed, 230400 with the doubled
-clock (`stty` or `ppp -b` can change it, within the console's ACR table),
-so set the router's `PPP_BAUD` to the same. Then:
+SER1. The line starts at the console's speed, 230400 with the doubled
+clock, but use 115200 for now (`ppp -b 115200`, and the router's
+`PPP_BAUD`, which is 115200 by default): at 230400 the DUART still loses
+the odd byte, and with it a frame (see "On the board", below). Then:
 
 1. tty00 has no login prompt (`/etc/ttytab` has `#tty00`): getty on the
    line would echo everything back to the router and reset the line to
    9600 baud under `ppp`. If you've given it one, put the `#` back and
    run `kill -1 1`.
-2. `ppp -v /dev/tty00`, or `ppp -p /dev/tty00 &` to keep it up (it starts
-   again after the router resets). To start it at boot, put that line in
-   `/etc/rc.net`, which `/etc/rc` runs once inet is up.
-3. `ping router`, `host www.example.com`, `telnet`, `ftp`, `urlget
-   http://...`.
+2. `ppp -v -b 115200 /dev/tty00 &`, or with `-p` to keep it up (it
+   starts again after the router resets). To start it at boot, put that
+   line in `/etc/rc.net`, which `/etc/rc` runs once inet and `nonamed`
+   are up.
+3. `ping router`, `host www.example.com`, `ping bbc.co.uk`, `telnet`,
+   `ftp`, `urlget http://...`.
 
 ```
-# ppp -v /dev/tty00
+# ppp -v -b 115200 /dev/tty00 &
 ppp: connecting on /dev/tty00
 ppp: LCP up (ACCM 00000000, MRU 1500)
 ppp: rejecting protocol 0x8057
 ppp: IPCP up
-ppp: connected: we're 10.42.0.2, the server 10.42.0.1, DNS 192.168.1.1
+ppp: connected: we're 10.42.0.2, the server 10.42.0.1, DNS 1.1.1.1
 ppp: ifconfig -I /dev/ip0 -h 10.42.0.2 -n 255.255.255.252
 ppp: add_route -I /dev/ip0 -g 10.42.0.1
+ppp: DNS servers for nonamed in /usr/adm/dhcp.cache
 ```
+
+The router NATs everything from the link out of its Ethernet port. It
+also maps its own UDP port 53 to ours: lwIP's NAT won't start a mapping
+for UDP from a port below 1024 (it answers "port unreachable"), and
+`nonamed` asks its DNS servers from port 53. It hands out both DNS
+servers its DHCP gave it.
 
 (0x8057 is IPv6's control protocol: the router offers it, and there's no
 IPv6 here.) `/etc/hosts` names the router `router` and us `sbc3`.
@@ -650,12 +659,6 @@ monitor does it at its interrupt level (`kernel/sbc3rx.c`):
   on every return to a process (`duart_poll()` in `kernel/intr68030.c`).
 - If the DUART does lose bytes, TTY says so on the console:
   `tty00: 3 receive overruns so far`.
-- A Minix 3.1.0 bug in TTY: a line's read timeout (VTIME, which `ppp`
-  uses) always ended the console's read instead, as each line's timer
-  never said which line it was for. With `ppp` in the background, the
-  shell's read of the console returned nothing every second or so, and
-  the shell took that as end-of-file and logged out. (`tty_init()` now
-  sets the timer's line.)
 
 For that the router has to obey CTS: wire SER1's RTS (the 68681's OP0) to
 the WT32-ETH01's IO15, **at 3.3V** (OP0 is a 5V output: a divider or a
@@ -709,7 +712,7 @@ ppp [-v] [-n] [-p] [-D] [-b baud] [-e secs] [-i psip-device] tty
 
 | | |
 |---|---|
-| `-v` | say what's negotiated; `-vv` every control packet too |
+| `-v` | say what's negotiated; `-vv` every control packet too; `-vvv` every IP packet as well (addresses, ports, protocol, ICMP type and code, and whether the IP, UDP and TCP checksums are right), and a damaged frame's bytes in hex |
 | `-n` | don't set the interface, route or DNS servers up |
 | `-p` | persist: connect again 5 seconds after the link goes down |
 | `-D` | don't ask for DNS servers |
@@ -732,6 +735,12 @@ the resolver's default is this machine). It answers from `/etc/hosts`
 `ppp` puts those where Minix's DHCP client would, in
 `/usr/adm/dhcp.cache`, which `nonamed` rereads when it changes.
 
+In the background (`ppp ... &`), a ^C typed for another command doesn't
+stop it: without job control a ^C reaches every process started from the
+shell, so `ppp` only catches it if it isn't already being ignored. It
+opens the line `O_NOCTTY`, so the line has no process group for TTY to
+signal either.
+
 The link goes down when the server ends it, restarts (it sends a new
 configure request, or answers an echo request with a terminate-ack, as the
 router does after a reset), or stops answering echo requests. With `-p`,
@@ -743,10 +752,43 @@ line, the child reads psip. Both write to the line, a frame at a time; TTY
 turns a second writer away with `EIO` while the first is busy, so each
 waits and tries again.
 
+### On the board
+
+What it took, beyond the code above, to get from LCP coming up to web
+pages:
+
+- **getty on tty00** answered the router: it echoed every byte back, and
+  reset the line to 9600 baud and cooked mode under `ppp`. `/etc/ttytab`
+  has `#tty00` now.
+- **One byte lost in every burst from the router.** Waking TTY for a
+  burst's first byte kept interrupts off for about 185 us, longer than the
+  FIFO lasts at 230400. The kernel now empties the FIFO again partway
+  through, and on every return to a process (above). The odd overrun is
+  still left at 230400, hence 115200 for now.
+- **The shell logged out** a second or so after `ppp &`: a Minix 3.1.0
+  bug in TTY. Each line's read-timeout timer (VTIME, which `ppp` uses)
+  never said which line it was for, so it always ended the console's read
+  instead, and the shell took the empty read for end-of-file.
+  (`tty_init()` now sets the timer's line.)
+- **`ping` through NAT**: Minix's `ping` sent every echo request with
+  identifier 0. NAT tells pings apart by their identifier, as it does TCP
+  and UDP by port, and couldn't map the replies back. It sends its process
+  ID now, and the attempt as the sequence number.
+- **DNS through NAT**: see the router's port 53 mapping, above.
+
+`ppp -vvv` found most of these: every packet in and out, with its
+checksums, and what an ICMP error was about.
+
 ### Tested
 
-On the board, with the router on SER1 at 230400: LCP and IPCP come up, and
-`ppp` sets the interface, route and DNS server up.
+On the board, with the router at 115200 (`ppp` started from
+`/etc/rc.net`, and by hand in the background):
+- `ping router`, `ping 1.1.1.1`, `ping bbc.co.uk` (name lookup through
+  `nonamed` and 1.1.1.1, then out through the router's NAT);
+- `host bbc.co.uk`;
+- `urlget http://wiki.dostuff.zone/`: a web page, over TCP;
+- `telnet localhost` (TCP over loopback, a pseudo-terminal, `login`);
+- no overruns at 115200.
 
 On the build host, `ppp`, built for Linux and for
 m68k Linux (big-endian, under qemu), against lwIP 2.2's PPP server,
@@ -762,11 +804,12 @@ place of psip:
 - junk on the line and a frame with a bad FCS are skipped; with `-p`,
   after the server restarts, `ppp` connects again and packets go.
 
-inet, the kernel's receiving, the TTY changes and `service` are built but
-untested: they run only on the board.
-
 ### Not done
 
+- 230400 without the odd overrun: the kernel's remaining long stretches
+  with interrupts off.
+- `nonamed` asking its DNS servers from a high port, so a NAT needs no
+  mapping for it.
 - `psip_select()` in inet (so `ppp` could be one process).
 - PAP and CHAP: the router doesn't ask, and nothing else does yet.
 - Ethernet: when there's an adapter, inet's `eth` side and a driver.
