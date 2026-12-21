@@ -712,6 +712,19 @@ static void log_ip(const char *dir, const u8 *p, int len)
 	fprintf(stderr, ":%d", (q[2] << 8) | q[3]);
   fprintf(stderr, " proto %d len %d ttl %d", proto, tlen, p[8]);
   if (proto == 1 && plen > 0) fprintf(stderr, " icmp %d", q[0]);
+  if (proto == 1 && plen >= 8 && (q[0] == 3 || q[0] == 11 || q[0] == 5))
+	fprintf(stderr, " code %d", q[1]);
+  if (proto == 1 && plen >= 8 + 24 && (q[0] == 3 || q[0] == 11)) {
+	/* The error quotes the packet it's about: say what that was. */
+	const u8 *o = q + 8;
+	int ohl = (o[0] & 0x0F) * 4;
+
+	fprintf(stderr, " (about proto %d to %d.%d.%d.%d", o[9],
+					o[16], o[17], o[18], o[19]);
+	if ((o[9] == 6 || o[9] == 17) && plen >= 8 + ohl + 4)
+		fprintf(stderr, ":%d", (o[ohl + 2] << 8) | o[ohl + 3]);
+	fprintf(stderr, ")");
+  }
   if (sum16(0, p, hl) != 0xFFFF) fprintf(stderr, " BAD IP CHECKSUM");
 
   /* UDP and TCP: the sum over a pseudo-header (addresses, protocol,
