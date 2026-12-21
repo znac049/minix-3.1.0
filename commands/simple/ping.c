@@ -13,6 +13,7 @@ ping.c
 #include <stdio.h>
 #include <unistd.h>
 #include <net/gen/oneCsum.h>
+#include <net/hton.h>
 #include <fcntl.h>
 #include <net/gen/in.h>
 #include <net/gen/inet.h>
@@ -107,6 +108,13 @@ char *argv[];
 		icmp_hdr= (icmp_hdr_t *)(buffer+20);
 		icmp_hdr->ih_type= 8;
 		icmp_hdr->ih_code= 0;
+		/* An identifier and a sequence number, as other systems'
+		 * pings have: NAT (a router sharing one address) tells
+		 * pings apart by the identifier, as it does TCP and UDP by
+		 * port, and can't map a reply to identifier 0 back to us.
+		 */
+		icmp_hdr->ih_hun.ihh_idseq.iis_id= htons(getpid() & 0xFFFF);
+		icmp_hdr->ih_hun.ihh_idseq.iis_seq= htons(i);
 		icmp_hdr->ih_chksum= 0;
 		icmp_hdr->ih_chksum= ~oneC_sum(0, (u16_t *)icmp_hdr,
 			WRITE_SIZE-20);

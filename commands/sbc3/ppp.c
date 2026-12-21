@@ -675,26 +675,58 @@ static void handle_cp(int proto, u8 *p, int len)
   }
 }
 
-/* -vvv: an IP packet, one line: which way, addresses, protocol, length,
- * TTL, an ICMP packet's type, and whether the header checksum is right.
+/* -vvv: an IP packet, one line: which way, addresses (and ports), protocol,
+ * length, TTL, an ICMP packet's type, and whether the IP header's checksum,
+ * and a UDP or TCP packet's (with its pseudo-header), are right.
  */
+static unsigned sum16(unsigned sum, const u8 *p, int len)
+{
+  int i;
+
+  for (i = 0; i + 1 < len; i += 2) sum += (p[i] << 8) | p[i + 1];
+  if (len & 1) sum += p[len - 1] << 8;
+  while (sum >> 16) sum = (sum & 0xFFFF) + (sum >> 16);
+  return sum;
+}
+
 static void log_ip(const char *dir, const u8 *p, int len)
 {
-  unsigned sum = 0;
-  int i, hl;
+  int hl, tlen, plen, proto;
+  unsigned sum;
+  const u8 *q;
 
   if (len < 20 || (p[0] >> 4) != 4) {
 	fprintf(stderr, "%s: %s: not IPv4, %d bytes\n", prog, dir, len);
 	return;
   }
   hl = (p[0] & 0x0F) * 4;
-  for (i = 0; i + 1 < hl && i + 1 < len; i += 2) sum += (p[i] << 8) | p[i + 1];
-  while (sum >> 16) sum = (sum & 0xFFFF) + (sum >> 16);
-  fprintf(stderr, "%s: %s %d.%d.%d.%d > %d.%d.%d.%d proto %d len %d ttl %d",
-	prog, dir, p[12], p[13], p[14], p[15], p[16], p[17], p[18], p[19],
-	p[9], (p[2] << 8) | p[3], p[8]);
-  if (p[9] == 1 && len > hl) fprintf(stderr, " icmp %d", p[hl]);
-  fprintf(stderr, "%s\n", sum == 0xFFFF ? "" : " BAD HEADER CHECKSUM");
+  tlen = (p[2] << 8) | p[3];
+  proto = p[9];
+  q = p + hl;
+  plen = (tlen < len ? tlen : len) - hl;
+  fprintf(stderr, "%s: %s %d.%d.%d.%d", prog, dir, p[12], p[13], p[14], p[15]);
+  if ((proto == 6 || proto == 17) && plen >= 4)
+	fprintf(stderr, ":%d", (q[0] << 8) | q[1]);
+  fprintf(stderr, " > %d.%d.%d.%d", p[16], p[17], p[18], p[19]);
+  if ((proto == 6 || proto == 17) && plen >= 4)
+	fprintf(stderr, ":%d", (q[2] << 8) | q[3]);
+  fprintf(stderr, " proto %d len %d ttl %d", proto, tlen, p[8]);
+  if (proto == 1 && plen > 0) fprintf(stderr, " icmp %d", q[0]);
+  if (sum16(0, p, hl) != 0xFFFF) fprintf(stderr, " BAD IP CHECKSUM");
+
+  /* UDP and TCP: the sum over a pseudo-header (addresses, protocol,
+   * length) and the segment is all ones. (UDP's 0 means "none".)
+   */
+  if ((proto == 17 && plen >= 8 && (q[6] | q[7]) != 0)
+					|| (proto == 6 && plen >= 20)) {
+	sum = sum16(0, p + 12, 8);
+	sum = sum16(sum + proto + plen, q, plen);
+	if (sum != 0xFFFF) fprintf(stderr, " BAD %s CHECKSUM",
+						proto == 17 ? "UDP" : "TCP");
+  }
+  if (proto == 17 && plen >= 8 && (q[6] | q[7]) == 0)
+	fprintf(stderr, " (no UDP checksum)");
+  fprintf(stderr, "\n");
 }
 
 static void handle_frame(u8 *p, int len)
